@@ -23,6 +23,53 @@ const worldSize = 1800;
 const segments = 220;
 const heights = new Float32Array((segments + 1) * (segments + 1));
 
+// Stylized Japan coastline. Coordinates are world-space x/z points; north is negative z.
+const japanPolygons = {
+  hokkaido: [
+    [-290,-760],[ -220,-790],[ -130,-780],[ -55,-735],[ 20,-700],
+    [75,-640],[55,-575],[95,-535],[50,-485],[-35,-470],[-115,-500],
+    [-175,-545],[-225,-610],[-270,-680]
+  ],
+  honshu: [
+    [-700,590],[-610,650],[-520,620],[-450,555],[-390,480],[-330,410],
+    [-270,350],[-220,280],[-210,210],[-170,150],[-130,80],[-105,20],
+    [-55,-55],[20,-115],[75,-180],[120,-250],[175,-310],[225,-365],
+    [295,-430],[350,-500],[420,-535],[490,-510],[535,-455],[520,-390],
+    [465,-335],[410,-290],[350,-245],[310,-190],[285,-125],[255,-70],
+    [215,-20],[160,25],[105,75],[55,120],[10,175],[-35,225],[-85,270],
+    [-145,330],[-205,390],[-260,450],[-330,510],[-420,560],[-540,600]
+  ],
+  shikoku: [
+    [-430,330],[-360,300],[-280,315],[-220,350],[-180,390],[-220,430],
+    [-300,445],[-380,410],[-440,370]
+  ],
+  kyushu: [
+    [-720,610],[-650,700],[-540,730],[-470,690],[-450,620],[-490,550],
+    [-560,520],[-630,540]
+  ]
+};
+
+function pointInPolygon(x, z, polygon) {
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const [xi, zi] = polygon[i];
+    const [xj, zj] = polygon[j];
+    if (((zi > z) !== (zj > z)) &&
+        (x < (xj - xi) * (z - zi) / (zj - zi + 0.000001) + xi)) inside = !inside;
+  }
+  return inside;
+}
+
+function isJapaneseLand(x, z) {
+  return Object.values(japanPolygons).some(polygon => pointInPolygon(x, z, polygon));
+}
+
+function gaussian(x, z, cx, cz, sx, sz) {
+  const dx = (x - cx) / sx;
+  const dz = (z - cz) / sz;
+  return Math.exp(-(dx * dx + dz * dz));
+}
+
 // Smooth layered value noise, seeded so the world is stable across visits.
 const rand = (() => {
   let seed = 918273;
@@ -60,14 +107,41 @@ function fbm(x, z) {
 }
 
 function terrainHeight(x, z) {
+  if (!isJapaneseLand(x, z)) return -18 + fbm(x * 0.012 + 5, z * 0.012 - 5) * 2.5;
+
   const nx = x / worldSize, nz = z / worldSize;
   const radial = Math.sqrt(nx * nx + nz * nz);
   const continental = fbm(nx * 2.7 + 20, nz * 2.7 - 12);
   const ridges = 1 - Math.abs(2 * fbm(nx * 5.5 + 40, nz * 5.5 + 8) - 1);
   const detail = fbm(nx * 16 + 9, nz * 16 - 31) - 0.5;
-  let h = (continental - 0.44) * 105 + ridges * 58 + detail * 8;
-  h *= 1 - THREE.MathUtils.smoothstep(radial, 0.66, 1.05) * 0.75;
-  h -= Math.max(0, radial - 0.92) * 30;
+  let h = 12 + (continental - 0.48) * 26 + ridges * 18 + detail * 5;
+
+  // Hokkaido and the Tohoku/Hida mountain chains follow the island's long axis.
+  h += gaussian(x, z, -40, -620, 110, 320) * 210;
+  h += gaussian(x, z, 130, -260, 150, 210) * 150;
+  h += gaussian(x, z, -10, 0, 85, 180) * 190;
+  h += gaussian(x, z, 160, 260, 240, 170) * 115;
+  h += gaussian(x, z, -350, 400, 150, 120) * 110;
+  h += gaussian(x, z, -560, 580, 180, 120) * 100;
+  h += gaussian(x, z, -310, 360, 130, 95) * 72;
+
+  // Sharper individual peaks: Mt. Fuji and Mt. Ontake/Daisetsu-style summits.
+  h += gaussian(x, z, 160, -210, 28, 28) * 185;
+  h += gaussian(x, z, -20, -10, 22, 22) * 145;
+  h += gaussian(x, z, -80, -590, 38, 38) * 155;
+
+  // Major plains: Kanto, Echigo, Nobi, Osaka, Nobi and Setouchi lowlands.
+  h -= gaussian(x, z, 320, -210, 150, 115) * 38;
+  h -= gaussian(x, z, 170, 90, 130, 80) * 32;
+  h -= gaussian(x, z, -220, 220, 100, 60) * 28;
+  h -= gaussian(x, z, -520, 500, 130, 75) * 24;
+
+  // Lake Biwa: a clear inland basin in central Honshu.
+  const lake = gaussian(x, z, -95, 120, 25, 78);
+  if (lake > 0.32) h -= lake * 18;
+
+  h += detail * 4;
+  h = THREE.MathUtils.clamp(h, 2, 520);
   return h;
 }
 
@@ -139,6 +213,7 @@ const trees = [];
 for (let i = 0; i < 1100; i++) {
   const x = (rand() - 0.5) * 1700;
   const z = (rand() - 0.5) * 1700;
+  if (!isJapaneseLand(x, z)) continue;
   const y = getTerrainHeight(x, z);
   if (y < 5 || y > 72) continue;
   const n = noise(x * 0.015 + 100, z * 0.015 - 40);
@@ -164,6 +239,7 @@ const rockMaterial = new THREE.MeshStandardMaterial({ color: 0x77786d, roughness
 for (let i = 0; i < 180; i++) {
   const x = (rand() - 0.5) * 1650;
   const z = (rand() - 0.5) * 1650;
+  if (!isJapaneseLand(x, z)) continue;
   const y = getTerrainHeight(x, z);
   if (y < 18) continue;
   const rock = new THREE.Mesh(rockGeometry, rockMaterial);
@@ -189,6 +265,7 @@ let grassPlaced = 0;
 for (let i = 0; i < 4200 && grassPlaced < grassCount; i++) {
   const x = (rand() - 0.5) * 1350;
   const z = (rand() - 0.5) * 1350;
+  if (!isJapaneseLand(x, z)) continue;
   const y = getTerrainHeight(x, z);
   if (y < 4 || y > 48) continue;
   const n = noise(x * 0.025 + 70, z * 0.025 - 20);
@@ -237,7 +314,7 @@ scene.add(sunlight);
 scene.add(new THREE.HemisphereLight(0xddebf0, 0x3a4a32, 1.35));
 
 // Player start and controls.
-let px = 130, pz = 130;
+let px = 160, pz = 260;
 let py = getTerrainHeight(px, pz) + 1.75;
 camera.position.set(px, py, pz);
 let yaw = Math.PI * 0.18, pitch = -0.08;
@@ -349,7 +426,7 @@ function updateMap() {
   mapCtx.clearRect(0, 0, w, h);
   mapCtx.save();
   mapCtx.translate(w / 2, h / 2);
-  mapCtx.fillStyle = 'rgba(80,102,91,.78)';
+  mapCtx.fillStyle = 'rgba(55,78,82,.78)';
   mapCtx.beginPath(); mapCtx.arc(0, 0, w / 2 - 2, 0, Math.PI * 2); mapCtx.fill();
 
   mapCtx.strokeStyle = 'rgba(205,218,198,.18)';
@@ -357,6 +434,27 @@ function updateMap() {
   for (let r = 35; r < w / 2; r += 35) {
     mapCtx.beginPath(); mapCtx.arc(0, 0, r, 0, Math.PI * 2); mapCtx.stroke();
   }
+
+  mapCtx.rotate(-yaw);
+  mapCtx.scale(0.105, 0.105);
+  mapCtx.translate(-px, -pz);
+  mapCtx.fillStyle = 'rgba(137,150,116,.92)';
+  mapCtx.strokeStyle = 'rgba(215,220,190,.38)';
+  mapCtx.lineWidth = 7;
+  for (const polygon of Object.values(japanPolygons)) {
+    mapCtx.beginPath();
+    polygon.forEach(([x, z], index) => {
+      if (index === 0) mapCtx.moveTo(x, z);
+      else mapCtx.lineTo(x, z);
+    });
+    mapCtx.closePath();
+    mapCtx.fill();
+    mapCtx.stroke();
+  }
+  mapCtx.restore();
+
+  mapCtx.save();
+  mapCtx.translate(w / 2, h / 2);
 
   // Draw nearby vegetation and elevation hints.
   for (let i = 0; i < trees.length; i += 7) {
