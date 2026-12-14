@@ -8,6 +8,7 @@
   </head>
   <body>
     <canvas id="world"></canvas>
+    <audio id="backgroundMusic" src="/audio/nexus-world-zero-theme.wav" loop preload="none"></audio>
     <div id="vignette"></div>
     <header class="hud-top">
       <div class="brand">
@@ -50,6 +51,9 @@
         <div class="vital"><span>HEALTH</span><div><i id="health"></i></div></div>
       </div>
     </div>
+    <button id="musicToggle" class="music-toggle" type="button" aria-label="BGMを消音" aria-pressed="true">
+      <span aria-hidden="true">♫</span><span id="musicState">BGM ON</span>
+    </button>
 
     <div id="start">
       <div class="start-card">

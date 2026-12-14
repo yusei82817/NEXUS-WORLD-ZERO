@@ -322,6 +322,17 @@ const keys = {};
 let stamina = 100;
 let started = false;
 let isLocked = false;
+const backgroundMusic = document.querySelector('#backgroundMusic');
+const musicToggle = document.querySelector('#musicToggle');
+const musicState = document.querySelector('#musicState');
+let musicEnabled = true;
+backgroundMusic.volume = 0.34;
+
+function updateMusicToggle() {
+  musicToggle.setAttribute('aria-pressed', String(musicEnabled));
+  musicToggle.setAttribute('aria-label', musicEnabled ? 'BGMを消音' : 'BGMを再生');
+  musicState.textContent = musicEnabled ? 'BGM ON' : 'BGM OFF';
+}
 
 function resolveTreeCollision(previousX, previousZ, nextX, nextZ) {
   const playerRadius = 1.05;
@@ -351,7 +362,24 @@ function resolveTreeCollision(previousX, previousZ, nextX, nextZ) {
 document.querySelector('#enter').addEventListener('click', () => {
   started = true;
   document.querySelector('#start').classList.add('hidden');
+  if (musicEnabled) {
+    backgroundMusic.play().catch(error => {
+      console.error('Background music playback failed:', error);
+    });
+  }
   canvas.requestPointerLock?.();
+});
+musicToggle.addEventListener('click', () => {
+  musicEnabled = !musicEnabled;
+  updateMusicToggle();
+  if (!started) return;
+  if (musicEnabled) {
+    backgroundMusic.play().catch(error => {
+      console.error('Background music playback failed:', error);
+    });
+  } else {
+    backgroundMusic.pause();
+  }
 });
 document.addEventListener('pointerlockchange', () => { isLocked = document.pointerLockElement === canvas; });
 document.addEventListener('mousemove', (event) => {
