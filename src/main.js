@@ -342,6 +342,24 @@ const explorationBar = document.querySelector("#exploration");
 const pauseOverlay = document.querySelector("#pause");
 const resumeButton = document.querySelector("#resume");
 const lookHint = document.querySelector("#lookHint");
+
+// Local rain field with a fixed buffer to avoid per-frame allocations.
+const rainCount = 420;
+const rainPositions = new Float32Array(rainCount * 3);
+for (let i = 0; i < rainCount; i++) {
+  rainPositions[i*3] = px + (Math.random() - 0.5) * 150;
+  rainPositions[i*3+1] = py + Math.random() * 75;
+  rainPositions[i*3+2] = pz + (Math.random() - 0.5) * 150;
+}
+const rainGeometry = new THREE.BufferGeometry();
+rainGeometry.setAttribute("position", new THREE.BufferAttribute(rainPositions, 3));
+const rain = new THREE.Points(rainGeometry, new THREE.PointsMaterial({
+  color: 0xc9e0e8, size: 1.15, transparent: true, opacity: 0.48,
+  depthWrite: false, sizeAttenuation: true
+}));
+rain.visible = false;
+scene.add(rain);
+
 const backgroundMusic = document.querySelector('#backgroundMusic');
 const musicToggle = document.querySelector('#musicToggle');
 const musicState = document.querySelector('#musicState');
@@ -388,6 +406,7 @@ function updateWorldClock(dt) {
     skyUniforms.turbidity.value = weatherState === "clear" ? 7 : weatherState === "cloudy" ? 13 : 18;
     skyUniforms.rayleigh.value = weatherState === "clear" ? 1.25 : 0.72;
     scene.fog.density = weatherState === "rain" ? 0.00062 : weatherState === "cloudy" ? 0.00036 : 0.00024;
+    rain.visible = weatherState === "rain";
   }
 }
 
@@ -516,6 +535,18 @@ function animate() {
   camera.position.set(px, py, pz);
   camera.rotation.set(pitch, yaw, 0);
   water.material.opacity = 0.70 + Math.sin(clock.elapsedTime * 0.35) * 0.025;
+  if (rain.visible && started && !paused) {
+    for (let i = 0; i < rainCount; i++) {
+      const index = i * 3;
+      rainPositions[index+1] -= dt * 34;
+      if (rainPositions[index+1] < py - 2) {
+        rainPositions[index] = px + (Math.random() - 0.5) * 150;
+        rainPositions[index+1] = py + 55 + Math.random() * 25;
+        rainPositions[index+2] = pz + (Math.random() - 0.5) * 150;
+      }
+    }
+    rain.geometry.attributes.position.needsUpdate = true;
+  }
   document.querySelector("#stamina").style.width = `${stamina}%`;
   document.querySelector('#coordinates').textContent =
     `X ${Math.round(px).toString().padStart(3,'0')} / Z ${Math.round(pz).toString().padStart(3,'0')}`;
