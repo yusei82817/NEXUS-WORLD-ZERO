@@ -230,3 +230,21 @@ kbd { min-width:19px; margin-right:3px; padding:3px 4px; border:1px solid rgba(2
   .start-card, .logo-large { animation:none; }
   #enter, #enter::before, #enter i { transition:none; }
 }
+
+
+/* World systems: exploration, pause and touch controls */
+.vital > div { overflow:hidden; }
+#exploration { background:linear-gradient(90deg,#e8c98f,#fff2d5); }
+.look-hint { position:fixed; left:50%; top:calc(50% + 24px); transform:translateX(-50%); padding:7px 11px; border:1px solid rgba(255,255,255,.2); border-radius:2px; color:#fff; background:rgba(12,22,25,.55); backdrop-filter:blur(7px); font-size:10px; opacity:0; pointer-events:none; transition:opacity .2s; white-space:nowrap; }
+.look-hint.visible { opacity:1; }
+.pause-overlay { position:fixed; inset:0; z-index:20; display:grid; place-items:center; background:rgba(7,15,19,.66); backdrop-filter:blur(8px); }
+.pause-overlay.hidden { display:none; }
+.pause-card { width:min(420px,calc(100vw - 36px)); padding:34px 28px; text-align:center; border:1px solid rgba(232,201,143,.38); background:rgba(18,30,33,.92); box-shadow:0 20px 70px rgba(0,0,0,.35); }
+.pause-card h2 { margin:8px 0; font-size:22px; letter-spacing:.12em; }
+.pause-card p:not(.eyebrow) { color:rgba(255,255,255,.68); font-size:12px; }
+#resume { margin-top:18px; padding:12px 28px; border:1px solid rgba(232,201,143,.7); color:#fff5e3; background:rgba(232,201,143,.12); cursor:pointer; font:inherit; }
+.touch-pad { display:none; position:fixed; left:24px; bottom:30px; z-index:5; width:118px; height:118px; border:1px solid rgba(255,255,255,.34); border-radius:50%; background:rgba(16,30,34,.28); backdrop-filter:blur(4px); touch-action:none; }
+.touch-pad::before { content:""; position:absolute; inset:23px; border:1px solid rgba(255,255,255,.16); border-radius:50%; }
+#touchKnob { position:absolute; left:50%; top:50%; width:43px; height:43px; margin:-21.5px; border:1px solid rgba(255,255,255,.7); border-radius:50%; background:rgba(236,214,173,.28); pointer-events:none; }
+@media (pointer:coarse) { .touch-pad { display:block; } .look-hint { top:auto; bottom:160px; } .minimap { bottom:18px; } }
+@media (max-width:700px) { .touch-pad { left:14px; bottom:18px; width:108px; height:108px; } .look-hint { max-width:80vw; white-space:normal; text-align:center; } }
