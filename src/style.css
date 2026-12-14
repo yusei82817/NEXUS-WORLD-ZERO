@@ -1,0 +1,102 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+JP:wght@400;600&display=swap');
+
+:root { font-family: Inter, "Noto Sans JP", sans-serif; color: #f4f7f8; }
+* { box-sizing: border-box; }
+html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #9bb1bf; }
+#world { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#vignette { position: fixed; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(circle at 50% 44%, transparent 44%, rgba(10,20,24,.12) 72%, rgba(8,15,18,.34) 100%),
+    linear-gradient(180deg, rgba(126,154,166,.10), transparent 24%);
+}
+
+.hud-top { position: fixed; top: 0; left: 0; right: 0; height: 90px;
+  display: flex; justify-content: space-between; align-items: flex-start;
+  padding: 26px 34px; pointer-events: none; text-shadow: 0 1px 4px rgba(0,0,0,.35);
+}
+.brand { display: flex; gap: 11px; align-items: center; }
+.brand-mark { width: 31px; height: 31px; border: 2px solid rgba(255,255,255,.9);
+  border-radius: 50%; position: relative; box-shadow: inset 0 0 0 5px rgba(255,255,255,.08);
+}
+.brand-mark::before, .brand-mark::after { content:""; position:absolute; background:white; }
+.brand-mark::before { width:2px; height:13px; left:13px; top:-4px; }
+.brand-mark::after { width:13px; height:2px; left:7px; top:13px; }
+.brand strong { display:block; letter-spacing:.18em; font-size:15px; }
+.brand small { display:block; margin-top:3px; font-size:8px; letter-spacing:.32em; opacity:.75; }
+.world-status { display:flex; align-items:center; gap:18px; font-size:12px; letter-spacing:.08em; }
+.weather { display:flex; align-items:center; gap:7px; }
+.weather i { width:7px; height:7px; border-radius:50%; background:#dfe9a1; box-shadow:0 0 8px #dfe9a1; }
+
+.mission { position:fixed; left:34px; top:112px; width:280px;
+  padding:16px 18px; border-left:2px solid rgba(255,255,255,.65);
+  background:linear-gradient(90deg, rgba(14,24,29,.38), transparent); text-shadow:0 1px 4px rgba(0,0,0,.4);
+}
+.eyebrow { font-size:8px; letter-spacing:.28em; opacity:.7; margin:0 0 7px; }
+.mission h1 { margin:0 0 5px; font-size:18px; letter-spacing:.08em; }
+.mission p { margin:0 0 12px; font-size:11px; opacity:.82; }
+.objective { display:flex; align-items:center; gap:8px; font-size:10px; }
+#objectiveDot { width:6px; height:6px; border:1px solid white; transform:rotate(45deg); }
+
+.crosshair { position:fixed; left:50%; top:50%; width:10px; height:10px; transform:translate(-50%,-50%);
+  opacity:.65; pointer-events:none;
+}
+.crosshair span { position:absolute; background:white; }
+.crosshair span:first-child { width:10px; height:1px; top:4.5px; }
+.crosshair span:last-child { width:1px; height:10px; left:4.5px; }
+.coordinates { position:fixed; left:50%; bottom:28px; transform:translateX(-50%);
+  font-size:9px; letter-spacing:.14em; opacity:.75; text-shadow:0 1px 3px #000;
+}
+
+.compass { position:fixed; top:78px; left:50%; width:260px; height:30px; transform:translateX(-50%);
+  overflow:hidden; mask-image:linear-gradient(90deg,transparent,#000 20%,#000 80%,transparent);
+}
+.compass-track { position:absolute; width:100%; height:100%; text-align:center; font-size:9px; letter-spacing:3px; transition:none; }
+.compass-track::after { content:"N · · · NE · · · E · · · SE · · · S · · · SW · · · W · · · NW"; white-space:nowrap;
+  position:absolute; left:-90px; top:8px; width:440px;
+}
+.compass-needle { position:absolute; left:50%; top:20px; width:1px; height:5px; background:#f1f0b9; }
+
+.minimap { position:fixed; right:28px; bottom:25px; width:220px; height:220px;
+  border-radius:50%; overflow:hidden; border:1px solid rgba(255,255,255,.28);
+  background:rgba(40,66,69,.45); box-shadow:0 5px 25px rgba(0,0,0,.12);
+}
+#map { width:220px; height:220px; }
+.map-ring { position:absolute; inset:8px; border:1px solid rgba(255,255,255,.12); border-radius:50%; }
+.map-label { position:absolute; top:10px; left:50%; transform:translateX(-50%); font-size:9px; }
+
+.bottom-hud { position:fixed; left:34px; bottom:28px; }
+.vitals { width:180px; display:grid; gap:7px; }
+.vital { display:grid; grid-template-columns:52px 1fr; align-items:center; gap:8px; font-size:7px; letter-spacing:.12em; }
+.vital > div { height:3px; background:rgba(255,255,255,.18); }
+.vital i { display:block; height:100%; width:100%; background:rgba(255,255,255,.78); transition:width .2s; }
+
+#start { position:fixed; inset:0; z-index:10; display:grid; place-items:center;
+  background:linear-gradient(135deg, rgba(38,61,68,.38), rgba(12,20,23,.7));
+  backdrop-filter:blur(5px); transition:opacity .8s ease, visibility .8s;
+}
+#start.hidden { opacity:0; visibility:hidden; }
+.start-card { text-align:center; min-width:360px; }
+.logo-large { width:88px; height:88px; border:1px solid rgba(255,255,255,.5); border-radius:50%; margin:0 auto 22px;
+  display:grid; place-items:center; box-shadow:0 0 40px rgba(255,255,255,.08);
+}
+.logo-large span { width:38px; height:38px; border:2px solid white; border-radius:50%; position:relative; }
+.logo-large span::before { content:""; position:absolute; width:54px; height:1px; background:white; left:-10px; top:17px; transform:rotate(-35deg); }
+.start-card h2 { margin:4px 0 8px; font-size:34px; letter-spacing:.16em; }
+.start-card > p:not(.eyebrow) { margin:0 0 28px; opacity:.72; font-size:12px; }
+#enter { border:1px solid rgba(255,255,255,.55); background:rgba(255,255,255,.08); color:white;
+  min-width:210px; height:48px; letter-spacing:.18em; font-size:11px; cursor:pointer;
+  transition:.25s;
+}
+#enter:hover { background:white; color:#26383d; }
+.controls { display:flex; justify-content:center; gap:18px; margin-top:18px; font-size:9px; opacity:.65; }
+kbd { border:1px solid rgba(255,255,255,.4); border-radius:3px; padding:3px 5px; margin-right:4px; }
+
+@media (max-width: 700px) {
+  .mission { top:100px; transform:scale(.85); transform-origin:left top; }
+  .minimap { width:150px; height:150px; right:12px; bottom:12px; }
+  #map { width:150px; height:150px; }
+  .bottom-hud { left:12px; bottom:18px; }
+  .hud-top { padding:20px 18px; }
+  .compass { display:none; }
+  .start-card { min-width:300px; }
+}

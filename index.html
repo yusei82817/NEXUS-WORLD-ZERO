@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#87a8c0" />
+    <title>NEXUS / WORLD ZERO</title>
+  </head>
+  <body>
+    <canvas id="world"></canvas>
+    <div id="vignette"></div>
+    <header class="hud-top">
+      <div class="brand">
+        <span class="brand-mark"></span>
+        <div>
+          <strong>NEXUS</strong>
+          <small>WORLD ZERO</small>
+        </div>
+      </div>
+      <div class="world-status">
+        <span id="time">06:42</span>
+        <span class="weather"><i></i><b id="weather">晴天</b></span>
+      </div>
+    </header>
+
+    <aside class="mission">
+      <div class="eyebrow">ACTIVE SIGNAL</div>
+      <h1>境界調査</h1>
+      <p>未知領域へ進み、環境データを収集せよ</p>
+      <div class="objective"><span id="objectiveDot"></span><span id="objectiveText">フィールドへ到達</span></div>
+    </aside>
+
+    <div class="crosshair"><span></span><span></span></div>
+    <div class="coordinates" id="coordinates">X 000 / Z 000</div>
+
+    <aside class="compass">
+      <div class="compass-track" id="compassTrack"></div>
+      <div class="compass-needle"></div>
+    </aside>
+
+    <aside class="minimap">
+      <canvas id="map" width="220" height="220"></canvas>
+      <div class="map-ring"></div>
+      <div class="map-label">N</div>
+    </aside>
+
+    <div class="bottom-hud">
+      <div class="vitals">
+        <div class="vital"><span>STAMINA</span><div><i id="stamina"></i></div></div>
+        <div class="vital"><span>HEALTH</span><div><i id="health"></i></div></div>
+      </div>
+    </div>
+
+    <div id="start">
+      <div class="start-card">
+        <div class="logo-large"><span></span></div>
+        <p class="eyebrow">ENVIRONMENT 01</p>
+        <h2>NEXUS WORLD</h2>
+        <p>現実の地形を思わせる広大な無人世界へ</p>
+        <button id="enter">調査を開始</button>
+        <div class="controls">
+          <span><kbd>WASD</kbd> 移動</span>
+          <span><kbd>SHIFT</kbd> 走る</span>
+          <span><kbd>マウス</kbd> 視点</span>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
