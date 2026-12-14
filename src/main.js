@@ -126,9 +126,9 @@ function terrainHeight(x, z) {
   h += gaussian(x, z, -310, 360, 130, 95) * 72;
 
   // Sharper individual peaks: Mt. Fuji and Mt. Ontake/Daisetsu-style summits.
-  h += gaussian(x, z, 160, -210, 28, 28) * 185;
-  h += gaussian(x, z, -20, -10, 22, 22) * 145;
-  h += gaussian(x, z, -80, -590, 38, 38) * 155;
+  h += gaussian(x, z, 160, -210, 42, 42) * 145;
+  h += gaussian(x, z, -20, -10, 34, 34) * 112;
+  h += gaussian(x, z, -80, -590, 52, 52) * 122;
 
   // Major plains: Kanto, Echigo, Nobi, Osaka, Nobi and Setouchi lowlands.
   h -= gaussian(x, z, 320, -210, 150, 115) * 38;
@@ -141,6 +141,12 @@ function terrainHeight(x, z) {
   if (lake > 0.32) h -= lake * 18;
 
   h += detail * 4;
+  // Synthetic coastline shelf: reduce the abrupt height transition at polygon edges.
+  if (isJapaneseLand(x, z)) {
+    const edge = 9;
+    if (!isJapaneseLand(x+edge,z) || !isJapaneseLand(x-edge,z) ||
+        !isJapaneseLand(x,z+edge) || !isJapaneseLand(x,z-edge)) h = Math.min(h,5.5);
+  } else h = -18;
   h = THREE.MathUtils.clamp(h, 2, 520);
   return h;
 }
@@ -189,15 +195,16 @@ function getTerrainHeight(x, z) {
               lerp(heights[i3] || 0, heights[i4] || 0, tx), tz);
 }
 
-// Lake and river-like water surface.
-const waterGeometry = new THREE.PlaneGeometry(worldSize * 1.01, worldSize * 1.01, 1, 1);
+// Lake Biwa only. A world-sized water plane used to cover low-elevation land.
+const waterGeometry = new THREE.CircleGeometry(1, 72);
 waterGeometry.rotateX(-Math.PI / 2);
 const water = new THREE.Mesh(waterGeometry, new THREE.MeshPhysicalMaterial({
-  color: 0x3f737b, transparent: true, opacity: 0.78,
-  roughness: 0.12, metalness: 0.08, clearcoat: 0.55,
-  clearcoatRoughness: 0.16
+  color: 0x3f737b, transparent: true, opacity: 0.76,
+  roughness: 0.14, metalness: 0.06, clearcoat: 0.5,
+  clearcoatRoughness: 0.18, depthWrite: false
 }));
-water.position.y = 2.2;
+water.scale.set(27, 79, 1);
+water.position.set(-95, 3.0, 120);
 water.receiveShadow = true;
 scene.add(water);
 
@@ -292,11 +299,12 @@ skyUniforms.mieCoefficient.value = 0.006;
 skyUniforms.mieDirectionalG.value = 0.82;
 
 const sun = new THREE.Vector3();
-const sunAngle = THREE.MathUtils.degToRad(24);
-sun.setFromSphericalCoords(1, sunAngle, THREE.MathUtils.degToRad(205));
-skyUniforms.sunPosition.value.copy(sun);
-
 const sunlight = new THREE.DirectionalLight(0xfff1d4, 2.7);
+const hemisphere = new THREE.HemisphereLight(0xddebf0, 0x3a4a32, 1.35);
+scene.add(hemisphere);
+const skyDayColor = new THREE.Color(0xb5c5cc);
+const skyNightColor = new THREE.Color(0x101b32);
+const currentFogColor = new THREE.Color();
 sunlight.position.copy(sun).multiplyScalar(700);
 sunlight.castShadow = true;
 sunlight.shadow.mapSize.set(4096, 4096);
@@ -311,7 +319,6 @@ sunlight.shadow.normalBias = 0.035;
 sunlight.target.position.set(0, 0, 0);
 scene.add(sunlight.target);
 scene.add(sunlight);
-scene.add(new THREE.HemisphereLight(0xddebf0, 0x3a4a32, 1.35));
 
 // Player start and controls.
 let px = 160, pz = 260;
@@ -322,6 +329,37 @@ const keys = {};
 let stamina = 100;
 let started = false;
 let isLocked = false;
+let paused = false;
+let gameSeconds = 8 * 3600;
+let exploredDistance = 0;
+const explorationGoal = 1000;
+let weatherState = "clear";
+let weatherLastCheck = -1;
+const timeElement = document.querySelector("#time");
+const weatherElement = document.querySelector("#weather");
+const objectiveText = document.querySelector("#objectiveText");
+const explorationBar = document.querySelector("#exploration");
+const pauseOverlay = document.querySelector("#pause");
+const resumeButton = document.querySelector("#resume");
+const lookHint = document.querySelector("#lookHint");
+
+// Local rain field with a fixed buffer to avoid per-frame allocations.
+const rainCount = 420;
+const rainPositions = new Float32Array(rainCount * 3);
+for (let i = 0; i < rainCount; i++) {
+  rainPositions[i*3] = px + (Math.random() - 0.5) * 150;
+  rainPositions[i*3+1] = py + Math.random() * 75;
+  rainPositions[i*3+2] = pz + (Math.random() - 0.5) * 150;
+}
+const rainGeometry = new THREE.BufferGeometry();
+rainGeometry.setAttribute("position", new THREE.BufferAttribute(rainPositions, 3));
+const rain = new THREE.Points(rainGeometry, new THREE.PointsMaterial({
+  color: 0xc9e0e8, size: 1.15, transparent: true, opacity: 0.48,
+  depthWrite: false, sizeAttenuation: true
+}));
+rain.visible = false;
+scene.add(rain);
+
 const backgroundMusic = document.querySelector('#backgroundMusic');
 const musicToggle = document.querySelector('#musicToggle');
 const musicState = document.querySelector('#musicState');
@@ -334,41 +372,80 @@ function updateMusicToggle() {
   musicState.textContent = musicEnabled ? 'BGM ON' : 'BGM OFF';
 }
 
+const TREE_GRID_SIZE = 32;
+const treeGrid = new Map();
+const treeCellKey = (x, z) => `${Math.floor(x / TREE_GRID_SIZE)},${Math.floor(z / TREE_GRID_SIZE)}`;
+for (const trunk of trees) {
+  const key = treeCellKey(trunk.position.x, trunk.position.z);
+  if (!treeGrid.has(key)) treeGrid.set(key, []);
+  treeGrid.get(key).push(trunk);
+}
+function updateWorldClock(dt) {
+  gameSeconds = (gameSeconds + dt * 36) % 86400;
+  const hour = Math.floor(gameSeconds / 3600);
+  const minute = Math.floor((gameSeconds % 3600) / 60);
+  timeElement.textContent = `${String(hour).padStart(2,"0")}:${String(minute).padStart(2,"0")}`;
+  const dayPhase = gameSeconds / 86400 * Math.PI * 2 - Math.PI / 2;
+  const daylight = THREE.MathUtils.clamp((Math.sin(dayPhase) + 0.12) * 1.15, 0, 1);
+  sun.setFromSphericalCoords(1, THREE.MathUtils.clamp(Math.PI / 2 - Math.sin(dayPhase) * 0.9, 0.15, 2.95), THREE.MathUtils.degToRad(205));
+  skyUniforms.sunPosition.value.copy(sun);
+  sunlight.position.set(px + sun.x * 700, py + sun.y * 700 + 180, pz + sun.z * 700);
+  sunlight.target.position.set(px, py - 20, pz);
+  sunlight.intensity = 0.16 + daylight * (weatherState === "clear" ? 2.55 : 1.25);
+  sunlight.color.setHSL(0.10 + daylight * 0.035, 0.55, 0.72);
+  hemisphere.intensity = 0.28 + daylight * 1.08;
+  currentFogColor.copy(skyNightColor).lerp(skyDayColor, daylight);
+  if (weatherState === "cloudy") currentFogColor.lerp(new THREE.Color(0x7f8d91), 0.34);
+  scene.fog.color.copy(currentFogColor);
+  renderer.toneMappingExposure = 0.72 + daylight * 0.42;
+  const period = Math.floor(gameSeconds / 14400);
+  if (period !== weatherLastCheck) {
+    weatherLastCheck = period;
+    weatherState = ["clear","cloudy","clear","rain"][(period + 1) % 4];
+    weatherElement.textContent = weatherState === "clear" ? "晴れ" : weatherState === "cloudy" ? "くもり" : "雨";
+    skyUniforms.turbidity.value = weatherState === "clear" ? 7 : weatherState === "cloudy" ? 13 : 18;
+    skyUniforms.rayleigh.value = weatherState === "clear" ? 1.25 : 0.72;
+    scene.fog.density = weatherState === "rain" ? 0.00062 : weatherState === "cloudy" ? 0.00036 : 0.00024;
+    rain.visible = weatherState === "rain";
+  }
+}
+
 function resolveTreeCollision(previousX, previousZ, nextX, nextZ) {
   const playerRadius = 1.05;
-
   function collides(x, z) {
-    for (let i = 0; i < trees.length; i++) {
-      const trunk = trees[i];
-      const dx = x - trunk.position.x;
-      const dz = z - trunk.position.z;
-      const trunkRadius = 0.8 * trunk.scale.x;
-      const minimumDistance = playerRadius + trunkRadius;
-      if (dx * dx + dz * dz < minimumDistance * minimumDistance) return true;
+    const cx = Math.floor(x / TREE_GRID_SIZE), cz = Math.floor(z / TREE_GRID_SIZE);
+    for (let ox = -1; ox <= 1; ox++) for (let oz = -1; oz <= 1; oz++) {
+      const candidates = treeGrid.get(`${cx + ox},${cz + oz}`);
+      if (!candidates) continue;
+      for (const trunk of candidates) {
+        const dx = x - trunk.position.x, dz = z - trunk.position.z;
+        const minimumDistance = playerRadius + 0.8 * trunk.scale.x;
+        if (dx * dx + dz * dz < minimumDistance * minimumDistance) return true;
+      }
     }
     return false;
   }
-
   let resolvedX = collides(nextX, previousZ) ? previousX : nextX;
   let resolvedZ = collides(resolvedX, nextZ) ? previousZ : nextZ;
-
-  if (collides(resolvedX, resolvedZ)) {
-    resolvedX = previousX;
-    resolvedZ = previousZ;
-  }
+  if (collides(resolvedX, resolvedZ)) { resolvedX = previousX; resolvedZ = previousZ; }
   return { x: resolvedX, z: resolvedZ };
 }
 
-document.querySelector('#enter').addEventListener('click', () => {
+function setPaused(value) {
+  paused = value;
+  pauseOverlay.classList.toggle("hidden", !paused);
+  if (paused && document.pointerLockElement) document.exitPointerLock();
+  if (!paused && started) canvas.requestPointerLock?.();
+  lookHint.classList.toggle("visible", started && !paused && !isLocked);
+}
+document.querySelector("#enter").addEventListener("click", () => {
   started = true;
-  document.querySelector('#start').classList.add('hidden');
-  if (musicEnabled) {
-    backgroundMusic.play().catch(error => {
-      console.error('Background music playback failed:', error);
-    });
-  }
+  document.querySelector("#start").classList.add("hidden");
+  if (musicEnabled) backgroundMusic.play().catch(error => console.error("BGM playback failed:", error));
   canvas.requestPointerLock?.();
+  lookHint.classList.add("visible");
 });
+resumeButton.addEventListener("click", () => setPaused(false));
 musicToggle.addEventListener('click', () => {
   musicEnabled = !musicEnabled;
   updateMusicToggle();
@@ -381,33 +458,60 @@ musicToggle.addEventListener('click', () => {
     backgroundMusic.pause();
   }
 });
-document.addEventListener('pointerlockchange', () => { isLocked = document.pointerLockElement === canvas; });
-document.addEventListener('mousemove', (event) => {
-  if (!isLocked) return;
-  yaw -= event.movementX * 0.0022;
-  pitch -= event.movementY * 0.0022;
-  pitch = THREE.MathUtils.clamp(pitch, -1.45, 1.45);
+document.addEventListener("pointerlockchange", () => {
+  isLocked = document.pointerLockElement === canvas;
+  lookHint.classList.toggle("visible", started && !paused && !isLocked);
 });
-document.addEventListener('keydown', (event) => { keys[event.code] = true; });
-document.addEventListener('keyup', (event) => { keys[event.code] = false; });
-canvas.addEventListener('click', () => { if (started && !isLocked) canvas.requestPointerLock?.(); });
+document.addEventListener("mousemove", event => {
+  if (!isLocked || paused) return;
+  yaw -= event.movementX * 0.0022;
+  pitch = THREE.MathUtils.clamp(pitch - event.movementY * 0.0022, -1.45, 1.45);
+});
+function clearKeys() { for (const code of Object.keys(keys)) keys[code] = false; }
+document.addEventListener("keydown", event => {
+  if (event.code === "Escape" && started) { event.preventDefault(); setPaused(!paused); return; }
+  keys[event.code] = true;
+});
+document.addEventListener("keyup", event => { keys[event.code] = false; });
+window.addEventListener("blur", clearKeys);
+document.addEventListener("visibilitychange", () => { if (document.hidden) clearKeys(); });
+canvas.addEventListener("click", () => { if (started && !paused && !isLocked) canvas.requestPointerLock?.(); });
+
+const touchPad = document.querySelector("#touchPad"), touchKnob = document.querySelector("#touchKnob");
+const touch = { x:0, y:0, moveId:null, lookId:null, lastX:0, lastY:0 };
+function moveTouchStick(event) {
+  const r = touchPad.getBoundingClientRect(), dx = event.clientX - (r.left+r.width/2), dy = event.clientY - (r.top+r.height/2);
+  const len = Math.hypot(dx,dy), limit = r.width*0.32, scale = len>limit ? limit/len : 1;
+  touch.x = dx*scale/limit; touch.y = dy*scale/limit;
+  touchKnob.style.transform = `translate(${touch.x*31}px,${touch.y*31}px)`;
+}
+touchPad.addEventListener("pointerdown",e=>{if(e.pointerType!=="touch")return;touch.moveId=e.pointerId;touchPad.setPointerCapture(e.pointerId);moveTouchStick(e);});
+touchPad.addEventListener("pointermove",e=>{if(e.pointerId===touch.moveId)moveTouchStick(e);});
+function releaseStick(e){if(e.pointerId!==touch.moveId)return;touch.moveId=null;touch.x=touch.y=0;touchKnob.style.transform="translate(0,0)";}
+touchPad.addEventListener("pointerup",releaseStick); touchPad.addEventListener("pointercancel",releaseStick);
+canvas.addEventListener("pointerdown",e=>{if(e.pointerType!=="touch"||!started||paused||e.clientX<innerWidth*.42)return;touch.lookId=e.pointerId;touch.lastX=e.clientX;touch.lastY=e.clientY;canvas.setPointerCapture(e.pointerId);});
+canvas.addEventListener("pointermove",e=>{if(e.pointerId!==touch.lookId)return;yaw-=(e.clientX-touch.lastX)*.004;pitch=THREE.MathUtils.clamp(pitch-(e.clientY-touch.lastY)*.004,-1.45,1.45);touch.lastX=e.clientX;touch.lastY=e.clientY;});
+function releaseLook(e){if(e.pointerId===touch.lookId)touch.lookId=null;}
+canvas.addEventListener("pointerup",releaseLook);canvas.addEventListener("pointercancel",releaseLook);
 
 const clock = new THREE.Clock();
 const tempForward = new THREE.Vector3();
 const tempRight = new THREE.Vector3();
 const tempMove = new THREE.Vector3();
 
+let lastMapUpdate = 0;
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
-  if (started) {
+  if (started && !paused) {
+    updateWorldClock(dt);
     tempForward.set(-Math.sin(yaw), 0, -Math.cos(yaw));
     tempRight.set(Math.cos(yaw), 0, -Math.sin(yaw));
     tempMove.set(0, 0, 0);
-    if (keys.KeyW) tempMove.add(tempForward);
-    if (keys.KeyS) tempMove.sub(tempForward);
-    if (keys.KeyD) tempMove.add(tempRight);
-    if (keys.KeyA) tempMove.sub(tempRight);
+    if (keys.KeyW) tempMove.add(tempForward); else if (touch.y < -0.12) tempMove.addScaledVector(tempForward,-touch.y);
+    if (keys.KeyS) tempMove.sub(tempForward); else if (touch.y > 0.12) tempMove.subScaledVector(tempForward,touch.y);
+    if (keys.KeyD) tempMove.add(tempRight); else if (touch.x > 0.12) tempMove.addScaledVector(tempRight,touch.x);
+    if (keys.KeyA) tempMove.sub(tempRight); else if (touch.x < -0.12) tempMove.subScaledVector(tempRight,-touch.x);
 
     const moving = tempMove.lengthSq() > 0;
     if (moving) tempMove.normalize();
@@ -420,23 +524,35 @@ function animate() {
     const newX = THREE.MathUtils.clamp(px + tempMove.x * speed * dt, -860, 860);
     const newZ = THREE.MathUtils.clamp(pz + tempMove.z * speed * dt, -860, 860);
     const resolved = resolveTreeCollision(px, pz, newX, newZ);
+    exploredDistance += Math.hypot(resolved.x-px,resolved.z-pz);
     px = resolved.x; pz = resolved.z;
+    objectiveText.textContent = exploredDistance >= explorationGoal ? "初期調査完了" : `調査距離 ${Math.floor(exploredDistance)} / ${explorationGoal} m`;
+    explorationBar.style.width = `${Math.min(100,exploredDistance/explorationGoal*100)}%`;
     const targetY = getTerrainHeight(px, pz) + 1.75;
     py = THREE.MathUtils.lerp(py, targetY, 1 - Math.exp(-10 * dt));
   }
 
   camera.position.set(px, py, pz);
   camera.rotation.set(pitch, yaw, 0);
-  water.material.opacity = 0.72 + Math.sin(clock.elapsedTime * 0.35) * 0.025;
-  sunlight.position.set(px + sun.x * 700, py + sun.y * 700 + 180, pz + sun.z * 700);
-  sunlight.target.position.set(px, py - 20, pz);
-
-  document.querySelector('#stamina').style.width = `${stamina}%`;
+  water.material.opacity = 0.70 + Math.sin(clock.elapsedTime * 0.35) * 0.025;
+  if (rain.visible && started && !paused) {
+    for (let i = 0; i < rainCount; i++) {
+      const index = i * 3;
+      rainPositions[index+1] -= dt * 34;
+      if (rainPositions[index+1] < py - 2) {
+        rainPositions[index] = px + (Math.random() - 0.5) * 150;
+        rainPositions[index+1] = py + 55 + Math.random() * 25;
+        rainPositions[index+2] = pz + (Math.random() - 0.5) * 150;
+      }
+    }
+    rain.geometry.attributes.position.needsUpdate = true;
+  }
+  document.querySelector("#stamina").style.width = `${stamina}%`;
   document.querySelector('#coordinates').textContent =
     `X ${Math.round(px).toString().padStart(3,'0')} / Z ${Math.round(pz).toString().padStart(3,'0')}`;
 
   updateCompass();
-  updateMap();
+  if (clock.elapsedTime-lastMapUpdate > 0.125) { updateMap(); lastMapUpdate=clock.elapsedTime; }
   renderer.render(scene, camera);
 }
 
@@ -507,14 +623,6 @@ function updateMap() {
   mapCtx.arc(w / 2, h / 2, w / 2 - 2, 0, Math.PI * 2);
   mapCtx.stroke();
 }
-
-function updateTime() {
-  const now = new Date();
-  document.querySelector('#time').textContent =
-    `${String(6 + (now.getMinutes() >= 30 ? 1 : 0)).padStart(2,'0')}:${String(now.getSeconds() % 60).padStart(2,'0')}`;
-}
-setInterval(updateTime, 1000);
-updateTime();
 
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;

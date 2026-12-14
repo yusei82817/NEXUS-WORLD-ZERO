@@ -28,7 +28,7 @@
       <div class="eyebrow">ACTIVE SIGNAL</div>
       <h1>境界調査</h1>
       <p>未知領域へ進み、環境データを収集せよ</p>
-      <div class="objective"><span id="objectiveDot"></span><span id="objectiveText">フィールドへ到達</span></div>
+      <div class="objective"><span id="objectiveDot"></span><span id="objectiveText">調査距離 0 / 1000 m</span></div>
     </aside>
 
     <div class="crosshair"><span></span><span></span></div>
@@ -48,9 +48,14 @@
     <div class="bottom-hud">
       <div class="vitals">
         <div class="vital"><span>STAMINA</span><div><i id="stamina"></i></div></div>
-        <div class="vital"><span>HEALTH</span><div><i id="health"></i></div></div>
+        <div class="vital"><span>EXPLORE</span><div><i id="exploration"></i></div></div>
       </div>
     </div>
+    <div id="lookHint" class="look-hint">画面をクリック、または右側をドラッグして視点操作</div>
+    <div id="touchPad" class="touch-pad" aria-label="移動スティック"><span id="touchKnob"></span></div>
+    <section id="pause" class="pause-overlay hidden" aria-label="ポーズ画面">
+      <div class="pause-card"><p class="eyebrow">FIELD JOURNAL / PAUSED</p><h2>調査を一時停止</h2><p>ESCキーで再開できます。</p><button id="resume" type="button">調査に戻る</button></div>
+    </section>
     <button id="musicToggle" class="music-toggle" type="button" aria-label="BGMを消音" aria-pressed="true">
       <span aria-hidden="true">♫</span><span id="musicState">BGM ON</span>
     </button>
@@ -76,7 +81,7 @@
           <div class="controls">
             <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移動</span>
             <span><kbd>SHIFT</kbd> 走る</span>
-            <span><kbd>MOUSE</kbd> 視点</span>
+            <span><kbd>MOUSE</kbd> 視点</span><span><kbd>ESC</kbd> 一時停止</span>
           </div>
           <div class="start-footer"><span>EXPLORE AT YOUR OWN PACE</span><span>VER. 01.00 <i></i> N.W.Z.</span></div>
         </div>
