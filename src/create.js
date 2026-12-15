@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import houseModel from '../house.json' with { type: 'json' };
+import { createHouseModel, houseModel } from './house.js';
 import { isJapaneseLand } from './map.js';
+import { generateVillage } from './village.js';
 
 const pieces = {
   foundation: {
@@ -21,29 +22,9 @@ const pieces = {
     material: new THREE.MeshStandardMaterial({ color: 0x9a7951, roughness: 0.86 }),
     height: 2.8
   },
-  house: { label: '家', height: houseModel.height }
+  house: { label: '家', height: houseModel.height },
+  village: { label: '村' }
 };
-
-export function createHouseModel() {
-  const house = new THREE.Group();
-  for (const part of houseModel.parts) {
-    if (part.geometry !== 'box') throw new Error(`Unsupported house part geometry: ${part.geometry}`);
-
-    const mesh = new THREE.Mesh(
-      new THREE.BoxGeometry(...part.size),
-      new THREE.MeshStandardMaterial({ color: part.color, roughness: 0.86 })
-    );
-    mesh.name = part.name;
-    mesh.position.fromArray(part.position);
-    if (part.rotationDegrees) {
-      mesh.rotation.set(...part.rotationDegrees.map(degrees => THREE.MathUtils.degToRad(degrees)));
-    }
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    house.add(mesh);
-  }
-  return house;
-}
 
 export function createBuildController({
   scene,
@@ -99,6 +80,15 @@ export function createBuildController({
     const x = Math.round(intersection.point.x / 2) * 2;
     const z = Math.round(intersection.point.z / 2) * 2;
     const piece = pieces[selectedPiece];
+    if (selectedPiece === 'village') {
+      const seed = (Math.imul(Math.round(x), 73856093) ^ Math.imul(Math.round(z), 19349663)) >>> 0;
+      const result = generateVillage(scene, { x, z, getTerrainHeight, seed });
+      status.textContent = result.housesPlaced
+        ? `村を生成しました（${result.housesPlaced}軒）`
+        : 'この場所には村を配置できません。平らな陸地を選んでください。';
+      return;
+    }
+
     const structure = selectedPiece === 'house'
       ? createHouseModel()
       : new THREE.Mesh(piece.geometry, piece.material);

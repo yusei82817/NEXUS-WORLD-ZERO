@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 
+export const WORLD_SIZE = 1800;
+
 export const japanPolygons = {
   hokkaido: [
     [-290,-760],[-220,-790],[-130,-780],[-55,-735],[20,-700],
@@ -41,7 +43,7 @@ export function isJapaneseLand(x, z) {
 }
 
 export function createWorld(scene) {
-  const worldSize = 1800;
+  const worldSize = WORLD_SIZE;
   const segments = 220;
   const heights = new Float32Array((segments + 1) * (segments + 1));
 
@@ -170,15 +172,15 @@ export function createWorld(scene) {
 
   const waterGeometry = new THREE.CircleGeometry(1, 72);
   waterGeometry.rotateX(-Math.PI / 2);
-  const water = new THREE.Mesh(waterGeometry, new THREE.MeshPhysicalMaterial({
+  const lake = new THREE.Mesh(waterGeometry, new THREE.MeshPhysicalMaterial({
     color: 0x3f737b, transparent: true, opacity: 0.76,
     roughness: 0.14, metalness: 0.06, clearcoat: 0.5,
     clearcoatRoughness: 0.18, depthWrite: false
   }));
-  water.scale.set(27, 79, 1);
-  water.position.set(-95, 3.0, 120);
-  water.receiveShadow = true;
-  scene.add(water);
+  lake.scale.set(27, 79, 1);
+  lake.position.set(-95, 3.0, 120);
+  lake.receiveShadow = true;
+  scene.add(lake);
 
   const trunkGeometry = new THREE.CylinderGeometry(0.25, 0.38, 3.4, 7);
   trunkGeometry.translate(0, 1.7, 0);
@@ -257,7 +259,7 @@ export function createWorld(scene) {
   grass.receiveShadow = true;
   scene.add(grass);
 
-  return { ground, trees, water, getTerrainHeight };
+  return { ground, trees, lake, getTerrainHeight };
 }
 
 export function createMapRenderer(canvas, trees) {

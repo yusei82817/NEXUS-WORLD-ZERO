@@ -3,6 +3,7 @@ import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { createMapRenderer, createWorld } from './map.js';
 import { createCharacterController } from './chara.js';
 import { createBuildController } from './create.js';
+import { createSea } from './sea.js';
 import './style.css';
 
 const canvas = document.querySelector('#world');
@@ -22,7 +23,8 @@ scene.fog = new THREE.FogExp2(0xb5c5cc, 0.00024);
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 2400);
 camera.rotation.order = 'YXZ';
 
-const { ground, trees, water, getTerrainHeight } = createWorld(scene);
+const { ground, trees, lake, getTerrainHeight } = createWorld(scene);
+const sea = createSea(scene);
 
 const sky = new Sky();
 sky.scale.setScalar(1000);
@@ -391,7 +393,10 @@ function animate() {
   );
   camera.lookAt(px, groundY + 1.1, pz);
 
-  if (!paused) water.material.opacity = 0.70 + Math.sin(clock.elapsedTime * 0.35) * 0.025;
+  if (!paused) {
+    lake.material.opacity = 0.70 + Math.sin(clock.elapsedTime * 0.35) * 0.025;
+    sea.material.opacity = 0.72 + Math.sin(clock.elapsedTime * 0.35) * 0.025;
+  }
   if (rain.visible && !paused) {
     for (let i = 0; i < rainCount; i++) {
       const index = i * 3;

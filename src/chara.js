@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createCharacterAnimator } from './animation.js';
 
 export function createCharacterController({ scene, fileInput, uploadButton, status }) {
   const characterRoot = new THREE.Group();
@@ -20,7 +21,10 @@ export function createCharacterController({ scene, fileInput, uploadButton, stat
   scene.add(characterRoot);
 
   let currentVrm = null;
+  let currentAnimator = null;
   let loadId = 0;
+  let previousX = null;
+  let previousZ = null;
 
   uploadButton.addEventListener('click', () => fileInput.click());
   document.addEventListener('keydown', event => {
@@ -44,6 +48,8 @@ export function createCharacterController({ scene, fileInput, uploadButton, stat
       const gltf = await loader.loadAsync(objectUrl);
       const vrm = gltf.userData.vrm;
       if (!vrm) throw new Error('VRMモデルを読み取れませんでした。');
+      if (!vrm.humanoid) throw new Error('Humanoidボーンを含むVRMモデルを選択してください。');
+      const animator = createCharacterAnimator(vrm);
 
       if (vrm.meta.metaVersion === '0') VRMUtils.rotateVRM0(vrm);
       const bounds = new THREE.Box3().setFromObject(vrm.scene);
@@ -83,6 +89,7 @@ export function createCharacterController({ scene, fileInput, uploadButton, stat
         });
       }
       currentVrm = vrm;
+      currentAnimator = animator;
       characterRoot.add(vrm.scene);
       status.textContent = `${file.name} を読み込みました`;
     } catch (error) {
@@ -97,9 +104,15 @@ export function createCharacterController({ scene, fileInput, uploadButton, stat
   });
 
   function update(x, groundY, z, yaw, deltaTime) {
+    const speed = previousX === null || deltaTime <= 0
+      ? 0
+      : Math.hypot(x - previousX, z - previousZ) / deltaTime;
+    previousX = x;
+    previousZ = z;
     characterRoot.position.set(x, groundY, z);
     characterRoot.rotation.y = yaw;
     currentVrm?.update(deltaTime);
+    currentAnimator?.update(deltaTime, speed);
   }
 
   return { update };
