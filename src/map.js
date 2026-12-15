@@ -5,7 +5,7 @@ export { SEA_LEVEL, WORLD_SIZE };
 
 export function createWorld(scene, { seed } = {}) {
   const terrain = createTerrain(seed);
-  const segments = 220;
+  const segments = 480;
   const heights = new Float32Array((segments + 1) * (segments + 1));
   const geometry = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, segments, segments);
   geometry.rotateX(-Math.PI / 2);
@@ -13,18 +13,24 @@ export function createWorld(scene, { seed } = {}) {
   const position = geometry.attributes.position;
   const colors = new Float32Array(position.count * 3);
   const color = new THREE.Color();
+  const beach = new THREE.Color(0xd0b784);
+  const biomeGrass = new THREE.Color(0x71a879);
+  const biomeForest = new THREE.Color(0x4e896b);
+  const biomeHighland = new THREE.Color(0x687d69);
+  const biomeMountain = new THREE.Color(0xaaa99b);
   for (let index = 0; index < position.count; index++) {
     const x = position.getX(index), z = position.getZ(index);
     const height = terrain.getHeight(x, z);
     position.setY(index, height);
     heights[index] = height;
 
-    if (height < SEA_LEVEL + 2.5) color.set(0xd0b784);
-    else if (height < 18) color.set(0x71a879);
-    else if (height < 55) color.set(0x4e896b);
-    else if (height < 100) color.set(0x687d69);
-    else color.set(0xaaa99b);
-    const shade = 0.9 + terrain.getHeight(x + 6, z - 4) % 12 / 100;
+    if (height < SEA_LEVEL + 2.5) color.copy(beach);
+    else if (height < 18) color.copy(beach).lerp(biomeGrass, THREE.MathUtils.smoothstep(height, SEA_LEVEL + 2.5, 18));
+    else if (height < 55) color.copy(biomeGrass).lerp(biomeForest, THREE.MathUtils.smoothstep(height, 18, 55));
+    else if (height < 100) color.copy(biomeForest).lerp(biomeHighland, THREE.MathUtils.smoothstep(height, 55, 100));
+    else color.copy(biomeHighland).lerp(biomeMountain, THREE.MathUtils.smoothstep(height, 100, 155));
+    const neighborHeight = terrain.getHeight(x + 6, z - 4);
+    const shade = 0.9 + THREE.MathUtils.clamp((neighborHeight - height) * 0.008, -0.06, 0.06);
     color.multiplyScalar(shade);
     colors[index * 3] = color.r;
     colors[index * 3 + 1] = color.g;
@@ -54,7 +60,7 @@ export function createWorld(scene, { seed } = {}) {
     return THREE.MathUtils.lerp(top, bottom, tz);
   }
 
-  const lakeGeometry = new THREE.CircleGeometry(1, 96);
+  const lakeGeometry = new THREE.CircleGeometry(1, 192);
   lakeGeometry.rotateX(-Math.PI / 2);
   const lake = new THREE.Mesh(lakeGeometry, new THREE.MeshPhysicalMaterial({
     color: 0x3f8f9b, transparent: true, opacity: 0.78,
