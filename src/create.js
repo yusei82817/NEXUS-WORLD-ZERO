@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import houseModel from '../house.json';
+import houseModel from '../house.json' with { type: 'json' };
 import { isJapaneseLand } from './map.js';
 
 const pieces = {
@@ -24,7 +24,7 @@ const pieces = {
   house: { label: '家', height: houseModel.height }
 };
 
-function createHouse() {
+export function createHouseModel() {
   const house = new THREE.Group();
   for (const part of houseModel.parts) {
     if (part.geometry !== 'box') throw new Error(`Unsupported house part geometry: ${part.geometry}`);
@@ -36,7 +36,7 @@ function createHouse() {
     mesh.name = part.name;
     mesh.position.fromArray(part.position);
     if (part.rotationDegrees) {
-      mesh.rotation.set(...part.rotationDegrees.map(THREE.MathUtils.degToRad));
+      mesh.rotation.set(...part.rotationDegrees.map(degrees => THREE.MathUtils.degToRad(degrees)));
     }
     mesh.castShadow = true;
     mesh.receiveShadow = true;
@@ -100,7 +100,7 @@ export function createBuildController({
     const z = Math.round(intersection.point.z / 2) * 2;
     const piece = pieces[selectedPiece];
     const structure = selectedPiece === 'house'
-      ? createHouse()
+      ? createHouseModel()
       : new THREE.Mesh(piece.geometry, piece.material);
     structure.position.set(
       x,
