@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#87a8c0" />
+    <title>NEXUS / WORLD ZERO — 調査</title>
+  </head>
+  <body>
+    <canvas id="world"></canvas>
+    <audio id="backgroundMusic" src="/audio/nexus-world-zero-theme.wav" loop preload="none"></audio>
+    <div id="vignette"></div>
+    <header class="hud-top">
+      <div class="brand">
+        <span class="brand-mark"></span>
+        <div>
+          <strong>NEXUS</strong>
+          <small>WORLD ZERO</small>
+        </div>
+      </div>
+      <div class="world-status">
+        <span id="time">06:42</span>
+        <span class="weather"><i></i><b id="weather">晴天</b></span>
+      </div>
+    </header>
+
+    <aside class="mission">
+      <div class="eyebrow">ACTIVE SIGNAL</div>
+      <h1>境界調査</h1>
+      <p>未知領域へ進み、環境データを収集せよ</p>
+      <div class="objective"><span id="objectiveDot"></span><span id="objectiveText">フィールドへ到達</span></div>
+    </aside>
+
+    <aside class="character-tool">
+      <button id="vrmUpload" type="button">VRMを読み込む</button>
+      <input id="vrmInput" type="file" accept=".vrm" hidden />
+      <span id="vrmStatus" role="status">簡易アバターを表示中</span>
+      <small>Uキーでファイル選択</small>
+    </aside>
+
+    <aside id="buildPanel" class="build-panel" aria-label="建築メニュー" hidden>
+      <div class="build-heading"><strong>建築モード</strong><kbd>B</kbd></div>
+      <div class="build-pieces" aria-label="構造パーツ">
+        <button type="button" data-piece="foundation" aria-pressed="true">床</button>
+        <button type="button" data-piece="wall" aria-pressed="false">壁</button>
+        <button type="button" data-piece="pillar" aria-pressed="false">柱</button>
+      </div>
+      <span id="buildStatus" role="status">パーツを選び、地面をクリックして配置します。</span>
+      <small>クリックで配置 · Rで回転 · Escで終了</small>
+    </aside>
+
+    <div class="crosshair"><span></span><span></span></div>
+    <div class="coordinates" id="coordinates">X 000 / Z 000</div>
+
+    <aside class="compass">
+      <div class="compass-track" id="compassTrack"></div>
+      <div class="compass-needle"></div>
+    </aside>
+
+    <aside class="minimap">
+      <canvas id="map" width="220" height="220"></canvas>
+      <div class="map-ring"></div>
+      <div class="map-label">N</div>
+    </aside>
+
+    <div class="bottom-hud">
+      <div class="vitals">
+        <div class="vital"><span>STAMINA</span><div><i id="stamina"></i></div></div>
+        <div class="vital"><span>HEALTH</span><div><i id="health"></i></div></div>
+      </div>
+    </div>
+    <button id="musicToggle" class="music-toggle" type="button" aria-label="BGMを消音" aria-pressed="true">
+      <span aria-hidden="true">♫</span><span id="musicState">BGM ON</span>
+    </button>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
