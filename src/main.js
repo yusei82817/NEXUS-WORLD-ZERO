@@ -401,6 +401,7 @@ function animate() {
   if (!paused) {
     lake.material.opacity = 0.70 + Math.sin(clock.elapsedTime * 0.35) * 0.025;
     sea.material.opacity = 0.72 + Math.sin(clock.elapsedTime * 0.35) * 0.025;
+    sea.update(clock.elapsedTime);
   }
   if (rain.visible && !paused) {
     for (let i = 0; i < rainCount; i++) {

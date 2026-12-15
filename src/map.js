@@ -47,7 +47,7 @@ export function createWorld(scene, { seed } = {}) {
 
   function getTerrainHeight(x, z) {
     const gx = THREE.MathUtils.clamp((x / WORLD_SIZE + 0.5) * segments, 0, segments);
-    const gz = THREE.MathUtils.clamp((z / WORLD_SIZE + 0.5) * segments, 0, segments);
+    const gz = THREE.MathUtils.clamp((0.5 - z / WORLD_SIZE) * segments, 0, segments);
     const ix = Math.min(Math.floor(gx), segments - 1);
     const iz = Math.min(Math.floor(gz), segments - 1);
     const tx = gx - ix, tz = gz - iz;
