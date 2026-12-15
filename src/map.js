@@ -103,9 +103,9 @@ export function createWorld(scene) {
     h += gaussian(x, z, -560, 580, 180, 120) * 100;
     h += gaussian(x, z, -310, 360, 130, 95) * 72;
 
-    h += gaussian(x, z, 160, -210, 28, 28) * 185;
-    h += gaussian(x, z, -20, -10, 22, 22) * 145;
-    h += gaussian(x, z, -80, -590, 38, 38) * 155;
+    h += gaussian(x, z, 160, -210, 42, 42) * 145;
+    h += gaussian(x, z, -20, -10, 34, 34) * 112;
+    h += gaussian(x, z, -80, -590, 52, 52) * 122;
 
     h -= gaussian(x, z, 320, -210, 150, 115) * 38;
     h -= gaussian(x, z, 170, 90, 130, 80) * 32;
@@ -116,6 +116,11 @@ export function createWorld(scene) {
     if (lake > 0.32) h -= lake * 18;
 
     h += detail * 4;
+    const edge = 9;
+    if (!isJapaneseLand(x + edge, z) || !isJapaneseLand(x - edge, z) ||
+        !isJapaneseLand(x, z + edge) || !isJapaneseLand(x, z - edge)) {
+      h = Math.min(h, 5.5);
+    }
     return THREE.MathUtils.clamp(h, 2, 520);
   }
 
@@ -163,14 +168,15 @@ export function createWorld(scene) {
                 lerp(heights[i3] || 0, heights[i4] || 0, tx), tz);
   }
 
-  const waterGeometry = new THREE.PlaneGeometry(worldSize * 1.01, worldSize * 1.01, 1, 1);
+  const waterGeometry = new THREE.CircleGeometry(1, 72);
   waterGeometry.rotateX(-Math.PI / 2);
   const water = new THREE.Mesh(waterGeometry, new THREE.MeshPhysicalMaterial({
-    color: 0x3f737b, transparent: true, opacity: 0.78,
-    roughness: 0.12, metalness: 0.08, clearcoat: 0.55,
-    clearcoatRoughness: 0.16
+    color: 0x3f737b, transparent: true, opacity: 0.76,
+    roughness: 0.14, metalness: 0.06, clearcoat: 0.5,
+    clearcoatRoughness: 0.18, depthWrite: false
   }));
-  water.position.y = 2.2;
+  water.scale.set(27, 79, 1);
+  water.position.set(-95, 3.0, 120);
   water.receiveShadow = true;
   scene.add(water);
 

@@ -95,7 +95,11 @@ export function createBuildController({
       rotation = (rotation + Math.PI / 2) % (Math.PI * 2);
       status.textContent = '配置方向を90°回転しました。';
     }
-    if (active && event.code === 'Escape') setActive(false);
+    if (active && event.code === 'Escape') {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      setActive(false);
+    }
   });
 
   return {
