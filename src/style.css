@@ -1,6 +1,12 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+JP:wght@400;600&display=swap');
 
-:root { font-family: Inter, "Noto Sans JP", sans-serif; color: #f4f7f8; }
+:root {
+  font-family: Inter, "Noto Sans JP", sans-serif;
+  color: #f4f7f8;
+  --accent-cyan: #7de4d0;
+  --accent-amber: #f0bf72;
+  --panel-tint: rgba(15, 43, 48, .78);
+}
 * { box-sizing: border-box; }
 html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #9bb1bf; }
 #world { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
@@ -100,7 +106,8 @@ html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background:
 #start { position:fixed; inset:0; z-index:10; display:grid; place-items:center;
   overflow:hidden; isolation:isolate;
   background:
-    radial-gradient(ellipse at 50% 43%, rgba(244,204,137,.20), transparent 28%),
+    radial-gradient(ellipse at 18% 20%, rgba(75,190,174,.18), transparent 32%),
+    radial-gradient(ellipse at 82% 72%, rgba(244,204,137,.21), transparent 34%),
     radial-gradient(ellipse at 50% 115%, rgba(18,34,36,.22), rgba(8,15,18,.78) 68%),
     linear-gradient(180deg, rgba(21,37,43,.32), rgba(13,23,26,.67));
   backdrop-filter:blur(3px); transition:opacity .8s ease, visibility .8s;
@@ -251,6 +258,39 @@ kbd { min-width:19px; margin-right:3px; padding:3px 4px; border:1px solid rgba(2
   .start-card, .logo-large { animation:none; }
   #enter, #enter::before, #enter i { transition:none; }
 }
+
+/* Bring color into the HUD without obscuring the world. */
+.brand-mark { border-color:var(--accent-cyan); box-shadow:inset 0 0 0 5px rgba(125,228,208,.12), 0 0 18px rgba(125,228,208,.14); }
+.brand-mark::before, .brand-mark::after { background:var(--accent-cyan); }
+.mission { border-left-color:var(--accent-cyan); background:linear-gradient(90deg,rgba(16,71,73,.56),rgba(14,32,37,.12),transparent); }
+#objectiveDot { border-color:var(--accent-amber); box-shadow:0 0 9px rgba(240,191,114,.72); }
+.character-tool, .build-panel { border-color:rgba(125,228,208,.3); background:var(--panel-tint); }
+.character-tool button, .build-pieces button { border-color:rgba(125,228,208,.28); }
+.character-tool button:hover, .build-pieces button:hover,
+.build-pieces button[aria-pressed="true"] { border-color:var(--accent-amber); background:rgba(240,191,114,.2); }
+.crosshair span { background:var(--accent-cyan); box-shadow:0 0 6px rgba(125,228,208,.8); }
+.compass-needle { background:var(--accent-amber); box-shadow:0 0 8px rgba(240,191,114,.75); }
+.minimap { border-color:rgba(125,228,208,.42); box-shadow:0 0 26px rgba(30,151,143,.2), 0 5px 25px rgba(0,0,0,.12); }
+.weather i { background:#7de4d0; box-shadow:0 0 9px rgba(125,228,208,.9); }
+.vital i { background:linear-gradient(90deg,#61cbbd,var(--accent-cyan)); }
+#exploration { background:linear-gradient(90deg,#e59c57,var(--accent-amber),#fff1c8); }
+.music-toggle { border-color:rgba(125,228,208,.35); background:rgba(14,52,55,.52); }
+.music-toggle > span:first-child { color:var(--accent-cyan); }
+.music-toggle:hover { border-color:var(--accent-amber); background:rgba(20,66,67,.78); }
+.look-hint { border-color:rgba(125,228,208,.38); background:rgba(12,46,49,.78); box-shadow:0 0 20px rgba(31,157,144,.12); }
+.pause-card { border-color:rgba(125,228,208,.5); background:linear-gradient(145deg,rgba(18,53,55,.96),rgba(29,35,39,.96)); }
+#resume { border-color:var(--accent-cyan); background:linear-gradient(100deg,rgba(125,228,208,.2),rgba(240,191,114,.15)); }
+.start-frame { border-color:rgba(125,228,208,.3); box-shadow:0 24px 90px rgba(0,0,0,.24),inset 0 0 55px rgba(125,228,208,.045); }
+.start-meta i, .start-footer i { background:var(--accent-cyan); box-shadow:0 0 8px rgba(125,228,208,.75); }
+.logo-large { border-color:rgba(125,228,208,.48); box-shadow:0 0 46px rgba(75,190,174,.16),inset 0 0 26px rgba(75,190,174,.1); }
+.logo-orbit { border-color:rgba(125,228,208,.62); }
+.logo-sun { background:radial-gradient(circle at 34% 30%,#fff4d8,#f0bf72 66%,#c77d52); }
+.logo-horizon { background:var(--accent-cyan); box-shadow:0 0 9px rgba(125,228,208,.85); }
+.start-card .eyebrow, .start-card h1 span, .title-divider { color:var(--accent-amber); }
+#enter { border-color:rgba(125,228,208,.72); background:linear-gradient(110deg,rgba(75,190,174,.2),rgba(255,255,255,.055),rgba(240,191,114,.17)); }
+#enter i { color:var(--accent-cyan); }
+#enter:hover { color:#102827; background:var(--accent-cyan); box-shadow:0 0 28px rgba(75,190,174,.36); }
+#enter:hover i { color:#102827; }
 
 
 /* World systems: exploration, pause and touch controls */
