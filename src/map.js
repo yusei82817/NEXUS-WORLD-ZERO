@@ -126,8 +126,9 @@ export function createWorld(scene, { seed } = {}) {
     if (y < SEA_LEVEL + 15) continue;
 
     const scale = 0.5 + random() * 2.8;
-    instance.position.set(x, y + scale * 0.25, z);
-    instance.scale.set(scale * 1.3, scale * (0.5 + random() * 0.7), scale);
+    const verticalScale = scale * (0.5 + random() * 0.7);
+    instance.position.set(x, y + verticalScale * 0.92, z);
+    instance.scale.set(scale * 1.3, verticalScale, scale);
     instance.rotation.set(random(), random() * Math.PI, random());
     instance.updateMatrix();
     rocks.setMatrixAt(rockCount++, instance.matrix);

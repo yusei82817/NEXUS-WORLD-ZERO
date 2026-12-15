@@ -61,6 +61,10 @@ scene.add(sunlight);
 
 let px = 320, pz = -210;
 let groundY = getTerrainHeight(px, pz);
+let characterVelocityY = 0;
+let characterOnGround = true;
+const gravity = 24;
+const jumpSpeed = 7.5;
 let yaw = Math.PI * 0.18, pitch = -0.08;
 const cameraDistance = 5.5;
 const keys = {};
@@ -264,6 +268,11 @@ document.addEventListener('keydown', event => {
     setPaused(!paused);
     return;
   }
+  if (event.code === 'Space' && !event.repeat && characterOnGround && !paused && !buildController.active) {
+    event.preventDefault();
+    characterVelocityY = jumpSpeed;
+    characterOnGround = false;
+  }
   if (!paused && !buildController.active) keys[event.code] = true;
 });
 document.addEventListener('keyup', event => { keys[event.code] = false; });
@@ -388,7 +397,31 @@ function animate() {
   }
 
   const terrainY = getTerrainHeight(px, pz);
-  groundY = THREE.MathUtils.lerp(groundY, terrainY, 1 - Math.exp(-10 * deltaTime));
+  if (!paused) {
+    if (characterOnGround) {
+      if (terrainY > groundY + 0.08) {
+        groundY = terrainY;
+      } else if (terrainY < groundY - 0.08) {
+        characterOnGround = false;
+        characterVelocityY = 0;
+      } else {
+        groundY = terrainY;
+      }
+    }
+
+    if (!characterOnGround) {
+      characterVelocityY = Math.max(characterVelocityY - gravity * deltaTime, -35);
+      groundY += characterVelocityY * deltaTime;
+
+      if (groundY <= terrainY) {
+        groundY = terrainY;
+        characterVelocityY = 0;
+        characterOnGround = true;
+      }
+    } else {
+      groundY = terrainY;
+    }
+  }
   character.update(px, groundY, pz, yaw, paused ? 0 : deltaTime);
   const horizontalDistance = Math.cos(pitch) * cameraDistance;
   camera.position.set(
