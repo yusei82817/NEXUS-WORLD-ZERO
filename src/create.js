@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import houseModel from '../house.json';
 import { isJapaneseLand } from './map.js';
 
 const pieces = {
@@ -19,8 +20,30 @@ const pieces = {
     geometry: new THREE.CylinderGeometry(0.18, 0.22, 2.8, 8),
     material: new THREE.MeshStandardMaterial({ color: 0x9a7951, roughness: 0.86 }),
     height: 2.8
-  }
+  },
+  house: { label: '家', height: houseModel.height }
 };
+
+function createHouse() {
+  const house = new THREE.Group();
+  for (const part of houseModel.parts) {
+    if (part.geometry !== 'box') throw new Error(`Unsupported house part geometry: ${part.geometry}`);
+
+    const mesh = new THREE.Mesh(
+      new THREE.BoxGeometry(...part.size),
+      new THREE.MeshStandardMaterial({ color: part.color, roughness: 0.86 })
+    );
+    mesh.name = part.name;
+    mesh.position.fromArray(part.position);
+    if (part.rotationDegrees) {
+      mesh.rotation.set(...part.rotationDegrees.map(THREE.MathUtils.degToRad));
+    }
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    house.add(mesh);
+  }
+  return house;
+}
 
 export function createBuildController({
   scene,
@@ -76,8 +99,14 @@ export function createBuildController({
     const x = Math.round(intersection.point.x / 2) * 2;
     const z = Math.round(intersection.point.z / 2) * 2;
     const piece = pieces[selectedPiece];
-    const structure = new THREE.Mesh(piece.geometry, piece.material);
-    structure.position.set(x, getTerrainHeight(x, z) + piece.height / 2, z);
+    const structure = selectedPiece === 'house'
+      ? createHouse()
+      : new THREE.Mesh(piece.geometry, piece.material);
+    structure.position.set(
+      x,
+      getTerrainHeight(x, z) + (selectedPiece === 'house' ? 0 : piece.height / 2),
+      z
+    );
     structure.rotation.y = rotation;
     structure.castShadow = true;
     structure.receiveShadow = true;

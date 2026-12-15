@@ -52,7 +52,7 @@ html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background:
 .build-panel { top:198px; display:grid; gap:10px; }
 .build-panel[hidden] { display:none; }
 .build-heading { display:flex; justify-content:space-between; align-items:center; font-size:10px; letter-spacing:.1em; }
-.build-pieces { display:grid; grid-template-columns:repeat(3, 1fr); gap:5px; }
+.build-pieces { display:grid; grid-template-columns:repeat(4, 1fr); gap:5px; }
 .build-panel small { color:rgba(242,239,229,.56); font-size:7px; }
 
 .crosshair { position:fixed; left:50%; top:50%; width:10px; height:10px; transform:translate(-50%,-50%);

@@ -1,0 +1,111 @@
+{
+  "name": "和風の木造小屋",
+  "description": "木の壁と切妻屋根を持つ、小さな探索拠点です。",
+  "units": "meters",
+  "origin": "地面中央",
+  "frontDirection": "-Z",
+  "footprint": [6.6, 5.6],
+  "height": 4.7,
+  "parts": [
+    {
+      "name": "石の基礎",
+      "geometry": "box",
+      "size": [6.6, 0.35, 5.6],
+      "position": [0, 0.175, 0],
+      "color": "#77776b"
+    },
+    {
+      "name": "木の床",
+      "geometry": "box",
+      "size": [6, 0.18, 5],
+      "position": [0, 0.44, 0],
+      "color": "#876749"
+    },
+    {
+      "name": "背面の壁",
+      "geometry": "box",
+      "size": [6, 2.7, 0.16],
+      "position": [0, 1.88, 2.42],
+      "color": "#aa855e"
+    },
+    {
+      "name": "左側の壁",
+      "geometry": "box",
+      "size": [0.16, 2.7, 4.8],
+      "position": [-2.92, 1.88, 0],
+      "color": "#aa855e"
+    },
+    {
+      "name": "右側の壁",
+      "geometry": "box",
+      "size": [0.16, 2.7, 4.8],
+      "position": [2.92, 1.88, 0],
+      "color": "#aa855e"
+    },
+    {
+      "name": "正面左の壁",
+      "geometry": "box",
+      "size": [2.4, 2.7, 0.16],
+      "position": [-1.75, 1.88, -2.42],
+      "color": "#aa855e"
+    },
+    {
+      "name": "正面右の壁",
+      "geometry": "box",
+      "size": [2.4, 2.7, 0.16],
+      "position": [1.75, 1.88, -2.42],
+      "color": "#aa855e"
+    },
+    {
+      "name": "玄関の扉",
+      "geometry": "box",
+      "size": [1.08, 2.05, 0.12],
+      "position": [0, 1.55, -2.46],
+      "color": "#594331"
+    },
+    {
+      "name": "左の窓",
+      "geometry": "box",
+      "size": [0.08, 0.95, 1.25],
+      "position": [-2.82, 2, 0.25],
+      "color": "#718d91"
+    },
+    {
+      "name": "右の窓",
+      "geometry": "box",
+      "size": [0.08, 0.95, 1.25],
+      "position": [2.82, 2, 0.25],
+      "color": "#718d91"
+    },
+    {
+      "name": "左の屋根",
+      "geometry": "box",
+      "size": [3.7, 0.18, 5.9],
+      "position": [-1.35, 3.62, 0],
+      "rotationDegrees": [0, 0, 30],
+      "color": "#49433b"
+    },
+    {
+      "name": "右の屋根",
+      "geometry": "box",
+      "size": [3.7, 0.18, 5.9],
+      "position": [1.35, 3.62, 0],
+      "rotationDegrees": [0, 0, -30],
+      "color": "#49433b"
+    },
+    {
+      "name": "屋根の棟",
+      "geometry": "box",
+      "size": [0.2, 0.24, 6],
+      "position": [0, 4.48, 0],
+      "color": "#382f29"
+    },
+    {
+      "name": "玄関の梁",
+      "geometry": "box",
+      "size": [2.5, 0.16, 0.2],
+      "position": [0, 2.95, -2.52],
+      "color": "#594331"
+    }
+  ]
+}
