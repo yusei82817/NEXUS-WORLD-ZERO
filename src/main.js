@@ -57,7 +57,7 @@ scene.add(sunlight);
 scene.add(new THREE.HemisphereLight(0xddebf0, 0x3a4a32, 1.35));
 
 // Player start and controls.
-let px = 160, pz = 260;
+let px = 320, pz = -210;
 let groundY = getTerrainHeight(px, pz);
 let yaw = Math.PI * 0.18, pitch = -0.08;
 camera.position.set(
