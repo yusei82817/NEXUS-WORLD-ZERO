@@ -5,7 +5,7 @@ export { SEA_LEVEL, WORLD_SIZE };
 
 export function createWorld(scene, { seed } = {}) {
   const terrain = createTerrain(seed);
-  const segments = 480;
+  const segments = 320;
   const heights = new Float32Array((segments + 1) * (segments + 1));
   const geometry = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, segments, segments);
   geometry.rotateX(-Math.PI / 2);

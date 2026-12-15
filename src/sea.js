@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { SEA_LEVEL, WORLD_SIZE } from './terrain.js';
 
 export function createSea(scene) {
-  const geometry = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, 120, 120);
+  const geometry = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, 64, 64);
   geometry.rotateX(-Math.PI / 2);
 
   const sea = new THREE.Mesh(geometry, new THREE.MeshPhysicalMaterial({
