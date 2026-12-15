@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { createHouseModel, houseModel } from './house.js';
-import { isJapaneseLand } from './map.js';
+import { SEA_LEVEL } from './terrain.js';
 
 const HOUSE_COUNT = 8;
 const VILLAGE_RADIUS = 28;
 const MAX_SLOPE = 8;
 const MIN_HOUSES = 3;
+const MAX_ALTITUDE = 190;
 
 function createRandom(seed) {
   let state = seed >>> 0 || 1;
@@ -15,27 +16,29 @@ function createRandom(seed) {
   };
 }
 
-function canPlaceHouse(x, z, rotation, getTerrainHeight) {
+function canPlaceHouse(x, z, rotation, getTerrainHeight, isLand) {
   const halfWidth = houseModel.footprint[0] / 2;
   const halfDepth = houseModel.footprint[1] / 2;
   const cosine = Math.cos(rotation);
   const sine = Math.sin(rotation);
-  if (!isJapaneseLand(x, z)) return false;
+  if (!isLand(x, z)) return false;
   const heights = [getTerrainHeight(x, z)];
 
   for (const localX of [-halfWidth, halfWidth]) {
     for (const localZ of [-halfDepth, halfDepth]) {
       const worldX = x + localX * cosine + localZ * sine;
       const worldZ = z - localX * sine + localZ * cosine;
-      if (!isJapaneseLand(worldX, worldZ)) return false;
+      if (!isLand(worldX, worldZ)) return false;
       heights.push(getTerrainHeight(worldX, worldZ));
     }
   }
 
-  return Math.max(...heights) - Math.min(...heights) <= MAX_SLOPE;
+  const minimum = Math.min(...heights), maximum = Math.max(...heights);
+  return minimum > SEA_LEVEL + 3 && maximum <= MAX_ALTITUDE && maximum - minimum <= MAX_SLOPE;
 }
 
-export function generateVillage(scene, { x, z, getTerrainHeight, seed = 1 }) {
+export function generateVillage(scene, { x, z, getTerrainHeight, isLand, seed = 1 }) {
+  if (!isLand(x, z)) return { housesPlaced: 0 };
   const random = createRandom(seed);
   const startAngle = random() * Math.PI * 2;
   const candidates = [];
@@ -45,7 +48,7 @@ export function generateVillage(scene, { x, z, getTerrainHeight, seed = 1 }) {
     const houseX = x + Math.cos(angle) * radius;
     const houseZ = z + Math.sin(angle) * radius;
     const rotation = Math.PI / 2 - angle + (random() - 0.5) * 0.08;
-    if (canPlaceHouse(houseX, houseZ, rotation, getTerrainHeight)) {
+    if (canPlaceHouse(houseX, houseZ, rotation, getTerrainHeight, isLand)) {
       candidates.push({ x: houseX, z: houseZ, angle, rotation });
     }
   }

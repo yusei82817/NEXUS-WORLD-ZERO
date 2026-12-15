@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { WORLD_SIZE } from './map.js';
+import { SEA_LEVEL, WORLD_SIZE } from './terrain.js';
 
 export function createSea(scene) {
   const geometry = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, 1, 1);
@@ -16,7 +16,7 @@ export function createSea(scene) {
     depthWrite: false
   }));
   sea.name = 'Sea surface';
-  sea.position.y = 1.5;
+  sea.position.y = SEA_LEVEL;
   sea.receiveShadow = true;
   scene.add(sea);
   return sea;

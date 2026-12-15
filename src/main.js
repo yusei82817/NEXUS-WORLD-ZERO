@@ -23,8 +23,12 @@ scene.fog = new THREE.FogExp2(0xb5c5cc, 0.00024);
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 2400);
 camera.rotation.order = 'YXZ';
 
-const { ground, trees, lake, getTerrainHeight } = createWorld(scene);
+const requestedSeed = new URLSearchParams(location.search).get('seed');
+const { ground, trees, lake, getTerrainHeight, isLand, seed } = createWorld(scene, {
+  seed: requestedSeed ?? undefined
+});
 const sea = createSea(scene);
+document.documentElement.dataset.worldSeed = String(seed);
 
 const sky = new Sky();
 sky.scale.setScalar(1000);
@@ -102,6 +106,7 @@ const buildController = createBuildController({
   panel: document.querySelector('#buildPanel'),
   status: document.querySelector('#buildStatus'),
   getTerrainHeight,
+  isLand,
   onModeChange: active => {
     if (active) {
       clearKeys();
@@ -335,7 +340,7 @@ const tempForward = new THREE.Vector3();
 const tempRight = new THREE.Vector3();
 const tempMove = new THREE.Vector3();
 const compassTrack = document.querySelector('#compassTrack');
-const mapRenderer = createMapRenderer(document.querySelector('#map'), trees);
+const mapRenderer = createMapRenderer(document.querySelector('#map'), trees, isLand);
 let lastMapUpdate = 0;
 
 function updateCompass() {
