@@ -91,6 +91,7 @@ let weatherLastCheck = -1;
 const explorationGoal = 1000;
 
 const timeElement = document.querySelector('#time');
+const dateElement = document.querySelector('#worldDate');
 const weatherElement = document.querySelector('#weather');
 const objectiveText = document.querySelector('#objectiveText');
 const staminaBar = document.querySelector('#stamina');
@@ -192,7 +193,8 @@ function updateWorldClock() {
   const daylight = solar.daylight;
   const localClimate = climate.sample(px, pz, groundY, now);
 
-  timeElement.textContent = formatTokyoDateTime(now.getTime()).slice(-8, -3);
+  timeElement.textContent = formatTokyoDateTime(now.getTime()).slice(-8);
+  if (dateElement) dateElement.textContent = tokyo.isoDate;
   const weather = localClimate.temperature < 0 && localClimate.precipitation > 0.55
     ? 'snow' : localClimate.precipitation > 0.82 ? 'rain'
       : localClimate.humidity > 0.78 ? 'cloudy' : 'clear';
