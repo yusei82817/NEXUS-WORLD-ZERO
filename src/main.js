@@ -415,7 +415,12 @@ function animate() {
 
     const nextX = THREE.MathUtils.clamp(px + tempMove.x * speed * deltaTime, -860, 860);
     const nextZ = THREE.MathUtils.clamp(pz + tempMove.z * speed * deltaTime, -860, 860);
-    const resolved = resolveTreeCollision(px, pz, nextX, nextZ);
+    let resolved = resolveTreeCollision(px, pz, nextX, nextZ);
+    const candidateGroundY = getTerrainHeight(resolved.x, resolved.z);
+    if (gravityBody.onGround && candidateGroundY > groundY + gravityBody.maxStepHeight) {
+      // Reject a horizontal move that would require an impossible vertical step.
+      resolved = { x: px, z: pz };
+    }
     exploredDistance += Math.hypot(resolved.x - px, resolved.z - pz);
     px = resolved.x;
     pz = resolved.z;
@@ -427,17 +432,6 @@ function animate() {
 
   const terrainY = getTerrainHeight(px, pz);
   if (!paused) {
-    // Block abrupt uphill movement; gradual slopes remain walkable.
-    if (gravityBody.onGround && terrainY > groundY + gravityBody.maxStepHeight) {
-      const previousTerrainY = getTerrainHeight(
-        px - tempMove.x * 0.01,
-        pz - tempMove.z * 0.01
-      );
-      if (terrainY - previousTerrainY > gravityBody.maxStepHeight) {
-        // Keep the player grounded rather than snapping vertically onto a cliff.
-        groundY = previousTerrainY;
-      }
-    }
     groundY = stepVerticalBody(gravityBody, terrainY, deltaTime);
   }
   character.update(px, groundY, pz, yaw, paused ? 0 : deltaTime);
