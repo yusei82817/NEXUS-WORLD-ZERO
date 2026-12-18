@@ -8,6 +8,7 @@ import { getTokyoDate, formatTokyoDateTime } from './core/world-clock.js';
 import { getSolarPosition, getLunarPosition, directionFromHorizontal } from './celestial/astronomy.js';
 import { createClimate } from './climate/climate.js';
 import { WORLD_CONFIG } from './core/world-config.js';
+import { createGravityBody, jumpVerticalBody, stepVerticalBody } from './physics/gravity.js';
 import './style.css';
 
 const canvas = document.querySelector('#world');
@@ -65,10 +66,15 @@ scene.add(sunlight);
 
 let px = 320, pz = -210;
 let groundY = getTerrainHeight(px, pz);
-let characterVelocityY = 0;
-let characterOnGround = true;
-const gravity = 24;
-const jumpSpeed = 7.5;
+const gravityBody = createGravityBody({
+  y: groundY,
+  gravity: 24,
+  terminalVelocity: -48,
+  jumpSpeed: 8.2,
+  fixedStep: 1 / 120,
+  maxStepHeight: 0.65,
+  groundSnapDistance: 0.18
+});
 let yaw = Math.PI * 0.18, pitch = -0.08;
 const cameraDistance = 5.5;
 const keys = {};
@@ -228,3 +234,258 @@ function updateWorldClock() {
   skyUniforms.rayleigh.value = weather === 'clear' ? 1.25 : 0.82;
   renderer.toneMappingExposure = 0.68 + daylight * 0.48;
 }
+
+function resolveTreeCollision(previousX, previousZ, nextX, nextZ) {
+  const playerRadius = 1.05;
+
+  function collides(x, z) {
+    const cellX = Math.floor(x / treeGridSize), cellZ = Math.floor(z / treeGridSize);
+    for (let offsetX = -1; offsetX <= 1; offsetX++) {
+      for (let offsetZ = -1; offsetZ <= 1; offsetZ++) {
+        const candidates = treeGrid.get(`${cellX + offsetX},${cellZ + offsetZ}`);
+        if (!candidates) continue;
+        for (const trunk of candidates) {
+          const dx = x - trunk.position.x, dz = z - trunk.position.z;
+          const minimumDistance = playerRadius + 0.8 * trunk.scale.x;
+          if (dx * dx + dz * dz < minimumDistance * minimumDistance) return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  const resolvedX = collides(nextX, previousZ) ? previousX : nextX;
+  const resolvedZ = collides(resolvedX, nextZ) ? previousZ : nextZ;
+  if (collides(resolvedX, resolvedZ)) return { x: previousX, z: previousZ };
+  return { x: resolvedX, z: resolvedZ };
+}
+
+function setPaused(value) {
+  paused = value;
+  pauseOverlay.classList.toggle('hidden', !paused);
+  clearKeys();
+  clearTouch();
+  if (paused && document.pointerLockElement) document.exitPointerLock();
+  if (!paused && !buildController.active) canvas.requestPointerLock?.();
+  lookHint.classList.toggle('visible', !paused && !buildController.active && !isLocked);
+}
+
+resumeButton.addEventListener('click', () => setPaused(false));
+musicToggle.addEventListener('click', () => {
+  musicEnabled = !musicEnabled;
+  updateMusicToggle();
+  if (musicEnabled) {
+    backgroundMusic.play().catch(error => {
+      console.error('Background music playback failed:', error);
+    });
+  } else {
+    backgroundMusic.pause();
+  }
+});
+
+document.addEventListener('pointerlockchange', () => {
+  isLocked = document.pointerLockElement === canvas;
+  lookHint.classList.toggle('visible', !paused && !buildController.active && !isLocked);
+});
+document.addEventListener('mousemove', event => {
+  if (!isLocked || paused || buildController.active) return;
+  yaw -= event.movementX * 0.0022;
+  pitch = THREE.MathUtils.clamp(pitch - event.movementY * 0.0022, -0.75, 0.2);
+});
+document.addEventListener('keydown', event => {
+  if (event.code === 'Escape' && !buildController.active) {
+    event.preventDefault();
+    setPaused(!paused);
+    return;
+  }
+  if (event.code === 'Space' && !event.repeat && gravityBody.onGround && !paused && !buildController.active) {
+    event.preventDefault();
+    jumpVerticalBody(gravityBody);
+  }
+  if (!paused && !buildController.active) keys[event.code] = true;
+});
+document.addEventListener('keyup', event => { keys[event.code] = false; });
+window.addEventListener('blur', clearKeys);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    clearKeys();
+    clearTouch();
+  }
+});
+canvas.addEventListener('click', () => {
+  if (paused || buildController.active) return;
+  if (!isLocked) canvas.requestPointerLock?.();
+  if (musicEnabled && backgroundMusic.paused) {
+    backgroundMusic.play().catch(error => {
+      console.error('Background music playback failed:', error);
+    });
+  }
+});
+
+function moveTouchStick(event) {
+  const rect = touchPad.getBoundingClientRect();
+  const dx = event.clientX - (rect.left + rect.width / 2);
+  const dy = event.clientY - (rect.top + rect.height / 2);
+  const length = Math.hypot(dx, dy);
+  const limit = rect.width * 0.32;
+  const scale = length > limit ? limit / length : 1;
+  touch.x = dx * scale / limit;
+  touch.y = dy * scale / limit;
+  touchKnob.style.transform = `translate(${touch.x * 31}px,${touch.y * 31}px)`;
+}
+
+touchPad.addEventListener('pointerdown', event => {
+  if (event.pointerType !== 'touch' || paused || buildController.active) return;
+  touch.moveId = event.pointerId;
+  touchPad.setPointerCapture(event.pointerId);
+  moveTouchStick(event);
+});
+touchPad.addEventListener('pointermove', event => {
+  if (event.pointerId === touch.moveId) moveTouchStick(event);
+});
+function releaseStick(event) {
+  if (event.pointerId !== touch.moveId) return;
+  touch.moveId = null;
+  touch.x = 0;
+  touch.y = 0;
+  touchKnob.style.transform = 'translate(0,0)';
+}
+touchPad.addEventListener('pointerup', releaseStick);
+touchPad.addEventListener('pointercancel', releaseStick);
+
+canvas.addEventListener('pointerdown', event => {
+  if (event.pointerType !== 'touch' || paused || buildController.active || event.clientX < innerWidth * 0.42) return;
+  touch.lookId = event.pointerId;
+  touch.lastX = event.clientX;
+  touch.lastY = event.clientY;
+  canvas.setPointerCapture(event.pointerId);
+});
+canvas.addEventListener('pointermove', event => {
+  if (event.pointerId !== touch.lookId || paused || buildController.active) return;
+  yaw -= (event.clientX - touch.lastX) * 0.004;
+  pitch = THREE.MathUtils.clamp(pitch - (event.clientY - touch.lastY) * 0.004, -0.75, 0.2);
+  touch.lastX = event.clientX;
+  touch.lastY = event.clientY;
+});
+function releaseLook(event) {
+  if (event.pointerId === touch.lookId) touch.lookId = null;
+}
+canvas.addEventListener('pointerup', releaseLook);
+canvas.addEventListener('pointercancel', releaseLook);
+
+const clock = new THREE.Clock();
+const tempForward = new THREE.Vector3();
+const tempRight = new THREE.Vector3();
+const tempMove = new THREE.Vector3();
+const compassTrack = document.querySelector('#compassTrack');
+const mapRenderer = createMapRenderer(document.querySelector('#map'), trees, isLand);
+let lastMapUpdate = 0;
+
+function updateCompass() {
+  let degrees = THREE.MathUtils.radToDeg(yaw);
+  degrees = ((degrees % 360) + 360) % 360;
+  compassTrack.style.transform = `translateX(${-(degrees / 360) * 440}px)`;
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  const deltaTime = Math.min(clock.getDelta(), 0.05);
+
+  updateWorldClock();
+  if (!paused && !buildController.active) {
+    tempForward.set(-Math.sin(yaw), 0, -Math.cos(yaw));
+    tempRight.set(Math.cos(yaw), 0, -Math.sin(yaw));
+    tempMove.set(0, 0, 0);
+    if (keys.KeyW) tempMove.add(tempForward);
+    else if (touch.y < -0.12) tempMove.addScaledVector(tempForward, -touch.y);
+    if (keys.KeyS) tempMove.sub(tempForward);
+    else if (touch.y > 0.12) tempMove.subScaledVector(tempForward, touch.y);
+    if (keys.KeyD) tempMove.add(tempRight);
+    else if (touch.x > 0.12) tempMove.addScaledVector(tempRight, touch.x);
+    if (keys.KeyA) tempMove.sub(tempRight);
+    else if (touch.x < -0.12) tempMove.subScaledVector(tempRight, -touch.x);
+
+    const moving = tempMove.lengthSq() > 0;
+    if (moving) tempMove.normalize();
+    const wantsSprint = keys.ShiftLeft || keys.ShiftRight;
+    const sprinting = wantsSprint && stamina > 2 && moving;
+    const speed = sprinting ? 20 : 8.5;
+    if (sprinting) stamina = Math.max(0, stamina - deltaTime * 14);
+    else stamina = Math.min(100, stamina + deltaTime * 9);
+
+    const nextX = THREE.MathUtils.clamp(px + tempMove.x * speed * deltaTime, -860, 860);
+    const nextZ = THREE.MathUtils.clamp(pz + tempMove.z * speed * deltaTime, -860, 860);
+    const resolved = resolveTreeCollision(px, pz, nextX, nextZ);
+    exploredDistance += Math.hypot(resolved.x - px, resolved.z - pz);
+    px = resolved.x;
+    pz = resolved.z;
+    objectiveText.textContent = exploredDistance >= explorationGoal
+      ? '初期調査完了'
+      : `調査距離 ${Math.floor(exploredDistance)} / ${explorationGoal} m`;
+    explorationBar.style.width = `${Math.min(100, exploredDistance / explorationGoal * 100)}%`;
+  }
+
+  const terrainY = getTerrainHeight(px, pz);
+  if (!paused) {
+    // Block abrupt uphill movement; gradual slopes remain walkable.
+    if (gravityBody.onGround && terrainY > groundY + gravityBody.maxStepHeight) {
+      const previousTerrainY = getTerrainHeight(
+        px - tempMove.x * 0.01,
+        pz - tempMove.z * 0.01
+      );
+      if (terrainY - previousTerrainY > gravityBody.maxStepHeight) {
+        // Keep the player grounded rather than snapping vertically onto a cliff.
+        groundY = previousTerrainY;
+      }
+    }
+    groundY = stepVerticalBody(gravityBody, terrainY, deltaTime);
+  }
+  character.update(px, groundY, pz, yaw, paused ? 0 : deltaTime);
+  const horizontalDistance = Math.cos(pitch) * cameraDistance;
+  camera.position.set(
+    px + Math.sin(yaw) * horizontalDistance,
+    groundY + 1.4 - Math.sin(pitch) * cameraDistance,
+    pz + Math.cos(yaw) * horizontalDistance
+  );
+  camera.lookAt(px, groundY + 1.1, pz);
+
+  if (!paused) {
+    lake.material.opacity = 0.70 + Math.sin(clock.elapsedTime * 0.35) * 0.025;
+    sea.material.opacity = 0.72 + Math.sin(clock.elapsedTime * 0.35) * 0.025;
+    sea.update(clock.elapsedTime);
+  }
+  if (rain.visible && !paused) {
+    for (let i = 0; i < rainCount; i++) {
+      const index = i * 3;
+      rainPositions[index + 1] -= deltaTime * 34;
+      if (rainPositions[index + 1] < groundY - 2) {
+        rainPositions[index] = px + (Math.random() - 0.5) * 150;
+        rainPositions[index + 1] = groundY + 55 + Math.random() * 25;
+        rainPositions[index + 2] = pz + (Math.random() - 0.5) * 150;
+      }
+    }
+    rain.geometry.attributes.position.needsUpdate = true;
+  }
+
+  staminaBar.style.width = `${stamina}%`;
+  document.querySelector('#coordinates').textContent =
+    `X ${Math.round(px).toString().padStart(3, '0')} / Z ${Math.round(pz).toString().padStart(3, '0')}`;
+  sunlight.position.set(px + sun.x * 700, groundY + sun.y * 700 + 180, pz + sun.z * 700);
+  sunlight.target.position.set(px, groundY - 20, pz);
+  updateCompass();
+  if (clock.elapsedTime - lastMapUpdate > 0.125) {
+    mapRenderer.update(px, pz, yaw);
+    lastMapUpdate = clock.elapsedTime;
+  }
+  renderer.render(scene, camera);
+}
+
+window.addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+});
+
+lookHint.classList.add('visible');
+animate();
