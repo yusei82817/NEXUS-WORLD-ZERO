@@ -216,13 +216,15 @@ function updateWorldClock() {
   sunlight.target.position.set(px, groundY, pz);
   sunlight.intensity = 0.08 + daylight * (weather === 'clear' ? 2.55 : 1.35);
   sunlight.color.setHSL(0.10 + daylight * 0.035, 0.55, 0.72);
-  hemisphere.intensity = 0.22 + daylight * 1.08;
+  // Keep night terrain readable; daylight still adds the dominant natural fill.
+  hemisphere.intensity = 0.72 + daylight * 0.78;
   moonMesh.position.set(px + moonDirection.x * 620, groundY + moonDirection.y * 620, pz + moonDirection.z * 620);
   moonMesh.visible = lunar.altitude > -0.12;
   moonMesh.scale.setScalar(0.72 + lunar.illumination * 0.28);
   moonlight.position.copy(moonMesh.position);
   moonlight.target.position.set(px, groundY, pz);
-  moonlight.intensity = moonMesh.visible ? 0.025 + lunar.illumination * 0.16 : 0;
+  // A stylized moon fill prevents moonlit scenes from collapsing into black.
+  moonlight.intensity = moonMesh.visible ? 0.10 + lunar.illumination * 0.22 : 0;
   const night = 1 - daylight;
   currentFogColor.copy(skyNightColor).lerp(skyDayColor, daylight);
   if (weather === 'cloudy' || weather === 'rain' || weather === 'snow') {
@@ -232,7 +234,8 @@ function updateWorldClock() {
   scene.fog.density = weather === 'rain' || weather === 'snow' ? 0.00048 : weather === 'cloudy' ? 0.00034 : 0.00024;
   skyUniforms.turbidity.value = weather === 'clear' ? 7 : 13;
   skyUniforms.rayleigh.value = weather === 'clear' ? 1.25 : 0.82;
-  renderer.toneMappingExposure = 0.68 + daylight * 0.48;
+  // Stable exposure across the day/night cycle, with a gentle daylight lift.
+  renderer.toneMappingExposure = 0.92 + daylight * 0.20;
 }
 
 function resolveTreeCollision(previousX, previousZ, nextX, nextZ) {
