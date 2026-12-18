@@ -11,7 +11,16 @@ import { WORLD_CONFIG } from './core/world-config.js';
 import { createGravityBody, jumpVerticalBody, stepVerticalBody } from './physics/gravity.js';
 import './style.css';
 
+// NEXUS WORLD startup diagnostics. Keep logs at initialization boundaries,
+// never inside the per-frame render loop.
+const bootStartedAt = performance.now();
+function logComplete(name, startedAt = performance.now()) {
+  console.log(`[NEXUS] ${name} 実行完了 (${(performance.now() - startedAt).toFixed(2)} ms)`);
+}
+console.info('[NEXUS] main.js 読み込み開始');
+
 const canvas = document.querySelector('#world');
+const rendererStartedAt = performance.now();
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
@@ -21,6 +30,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
+logComplete('WebGL Renderer 初期化', rendererStartedAt);
 
 const scene = new THREE.Scene();
 scene.fog = new THREE.FogExp2(0xb5c5cc, 0.00024);
@@ -29,12 +39,18 @@ const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 24
 camera.rotation.order = 'YXZ';
 
 const requestedSeed = new URLSearchParams(location.search).get('seed');
+const worldStartedAt = performance.now();
 const { ground, trees, lake, getTerrainHeight, isLand, seed } = createWorld(scene, {
   seed: requestedSeed ?? undefined
 });
+logComplete('createWorld()', worldStartedAt);
+
+const seaStartedAt = performance.now();
 const sea = createSea(scene);
+logComplete('createSea()', seaStartedAt);
 document.documentElement.dataset.worldSeed = String(seed);
 
+const skyStartedAt = performance.now();
 const sky = new Sky();
 sky.scale.setScalar(1000);
 scene.add(sky);
@@ -43,6 +59,7 @@ skyUniforms.turbidity.value = 7;
 skyUniforms.rayleigh.value = 1.25;
 skyUniforms.mieCoefficient.value = 0.006;
 skyUniforms.mieDirectionalG.value = 0.82;
+logComplete('Sky 初期化', skyStartedAt);
 
 const sun = new THREE.Vector3();
 const sunlight = new THREE.DirectionalLight(0xfff1d4, 2.7);
@@ -66,6 +83,7 @@ scene.add(sunlight);
 
 let px = 320, pz = -210;
 let groundY = getTerrainHeight(px, pz);
+const gravityStartedAt = performance.now();
 const gravityBody = createGravityBody({
   y: groundY,
   gravity: 24,
@@ -75,6 +93,7 @@ const gravityBody = createGravityBody({
   maxStepHeight: 0.65,
   groundSnapDistance: 0.18
 });
+logComplete('createGravityBody()', gravityStartedAt);
 let yaw = Math.PI * 0.18, pitch = -0.08;
 const cameraDistance = 5.5;
 const keys = {};
@@ -82,7 +101,9 @@ let stamina = 100;
 let exploredDistance = 0;
 let paused = false;
 let isLocked = false;
+const climateStartedAt = performance.now();
 const climate = createClimate(seed);
+logComplete('createClimate()', climateStartedAt);
 let lastWeatherLabel = '';
 const moonMesh = new THREE.Mesh(
   new THREE.SphereGeometry(18, 32, 24),
@@ -116,12 +137,16 @@ camera.position.set(
 );
 camera.lookAt(px, groundY + 1.1, pz);
 
+const characterStartedAt = performance.now();
 const character = createCharacterController({
   scene,
   fileInput: document.querySelector('#vrmInput'),
   uploadButton: document.querySelector('#vrmUpload'),
   status: document.querySelector('#vrmStatus')
 });
+logComplete('createCharacterController()', characterStartedAt);
+
+const buildStartedAt = performance.now();
 const buildController = createBuildController({
   scene,
   camera,
@@ -139,6 +164,7 @@ const buildController = createBuildController({
     lookHint.classList.toggle('visible', !active && !paused && !isLocked);
   }
 });
+logComplete('createBuildController()', buildStartedAt);
 
 const rainCount = 420;
 const rainPositions = new Float32Array(rainCount * 3);
@@ -381,7 +407,9 @@ const tempForward = new THREE.Vector3();
 const tempRight = new THREE.Vector3();
 const tempMove = new THREE.Vector3();
 const compassTrack = document.querySelector('#compassTrack');
+const mapStartedAt = performance.now();
 const mapRenderer = createMapRenderer(document.querySelector('#map'), trees, isLand);
+logComplete('createMapRenderer()', mapStartedAt);
 let lastMapUpdate = 0;
 
 function updateCompass() {
@@ -390,8 +418,13 @@ function updateCompass() {
   compassTrack.style.transform = `translateX(${-(degrees / 360) * 440}px)`;
 }
 
+let firstFrameLogged = false;
 function animate() {
   requestAnimationFrame(animate);
+  if (!firstFrameLogged) {
+    firstFrameLogged = true;
+    logComplete('初回 animate() フレーム', bootStartedAt);
+  }
   const deltaTime = Math.min(clock.getDelta(), 0.05);
 
   updateWorldClock();
@@ -485,4 +518,5 @@ window.addEventListener('resize', () => {
 });
 
 lookHint.classList.add('visible');
+console.info('[NEXUS] 初期化処理完了。メインループを開始します。');
 animate();
