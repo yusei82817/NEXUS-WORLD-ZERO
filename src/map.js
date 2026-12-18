@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createTerrain, LAKE, SEA_LEVEL, WORLD_SIZE } from './terrain.js';
+import { createTerrainMaterial } from './shaders/terrain-material.js';
 
 export { SEA_LEVEL, WORLD_SIZE };
 
@@ -39,9 +40,7 @@ export function createWorld(scene, { seed } = {}) {
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geometry.computeVertexNormals();
 
-  const ground = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
-    vertexColors: true, roughness: 0.88, metalness: 0
-  }));
+  const ground = new THREE.Mesh(geometry, createTerrainMaterial());
   ground.receiveShadow = true;
   scene.add(ground);
 
