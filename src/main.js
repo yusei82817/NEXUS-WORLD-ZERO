@@ -4,6 +4,11 @@ import { createMapRenderer, createWorld } from './map.js';
 import { createCharacterController } from './chara.js';
 import { createBuildController } from './create.js';
 import { createSea } from './sea.js';
+import { getTokyoDate, formatTokyoDateTime } from './core/world-clock.js';
+import { getSolarPosition, getLunarPosition, directionFromHorizontal } from './celestial/astronomy.js';
+import { createClimate } from './climate/climate.js';
+import { WORLD_CONFIG } from './core/world-config.js';
+import { createGravityBody, jumpVerticalBody, stepVerticalBody } from './physics/gravity.js';
 import './style.css';
 
 const canvas = document.querySelector('#world');
@@ -61,10 +66,15 @@ scene.add(sunlight);
 
 let px = 320, pz = -210;
 let groundY = getTerrainHeight(px, pz);
-let characterVelocityY = 0;
-let characterOnGround = true;
-const gravity = 24;
-const jumpSpeed = 7.5;
+const gravityBody = createGravityBody({
+  y: groundY,
+  gravity: 24,
+  terminalVelocity: -48,
+  jumpSpeed: 8.2,
+  fixedStep: 1 / 120,
+  maxStepHeight: 0.65,
+  groundSnapDistance: 0.18
+});
 let yaw = Math.PI * 0.18, pitch = -0.08;
 const cameraDistance = 5.5;
 const keys = {};
@@ -72,12 +82,22 @@ let stamina = 100;
 let exploredDistance = 0;
 let paused = false;
 let isLocked = false;
-let gameSeconds = 8 * 3600;
+const climate = createClimate(seed);
+let lastWeatherLabel = '';
+const moonMesh = new THREE.Mesh(
+  new THREE.SphereGeometry(18, 32, 24),
+  new THREE.MeshStandardMaterial({ color: 0xd8dfeb, roughness: 0.92, emissive: 0x252b38 })
+);
+moonMesh.name = 'ZERO Moon';
+scene.add(moonMesh);
+const moonlight = new THREE.DirectionalLight(0xa9c8ff, 0.12);
+scene.add(moonlight, moonlight.target);
 let weatherState = 'clear';
 let weatherLastCheck = -1;
 const explorationGoal = 1000;
 
 const timeElement = document.querySelector('#time');
+const dateElement = document.querySelector('#worldDate');
 const weatherElement = document.querySelector('#weather');
 const objectiveText = document.querySelector('#objectiveText');
 const staminaBar = document.querySelector('#stamina');
@@ -169,40 +189,50 @@ function clearTouch() {
   touchKnob.style.transform = 'translate(0,0)';
 }
 
-function updateWorldClock(deltaTime) {
-  gameSeconds = (gameSeconds + deltaTime * 36) % 86400;
-  const hour = Math.floor(gameSeconds / 3600);
-  const minute = Math.floor((gameSeconds % 3600) / 60);
-  timeElement.textContent = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+function updateWorldClock() {
+  const now = new Date();
+  const tokyo = getTokyoDate(now.getTime());
+  const solar = getSolarPosition(now, WORLD_CONFIG.latitude, WORLD_CONFIG.longitude);
+  const lunar = getLunarPosition(now, WORLD_CONFIG.latitude, WORLD_CONFIG.longitude);
+  const sunDirection = directionFromHorizontal(solar.azimuth, solar.altitude, sun);
+  const moonDirection = directionFromHorizontal(lunar.azimuth, lunar.altitude);
+  const daylight = solar.daylight;
+  const localClimate = climate.sample(px, pz, groundY, now);
 
-  const dayPhase = gameSeconds / 86400 * Math.PI * 2 - Math.PI / 2;
-  const daylight = THREE.MathUtils.clamp((Math.sin(dayPhase) + 0.12) * 1.15, 0, 1);
-  sun.setFromSphericalCoords(
-    1,
-    THREE.MathUtils.clamp(Math.PI / 2 - Math.sin(dayPhase) * 0.9, 0.15, 2.95),
-    THREE.MathUtils.degToRad(205)
-  );
-  skyUniforms.sunPosition.value.copy(sun);
-  sunlight.position.set(px + sun.x * 700, groundY + sun.y * 700 + 180, pz + sun.z * 700);
-  sunlight.target.position.set(px, groundY - 20, pz);
-  sunlight.intensity = 0.16 + daylight * (weatherState === 'clear' ? 2.55 : 1.25);
+  timeElement.textContent = formatTokyoDateTime(now.getTime()).slice(-8);
+  if (dateElement) dateElement.textContent = tokyo.isoDate;
+  const weather = localClimate.temperature < 0 && localClimate.precipitation > 0.55
+    ? 'snow' : localClimate.precipitation > 0.82 ? 'rain'
+      : localClimate.humidity > 0.78 ? 'cloudy' : 'clear';
+  weatherState = weather;
+  const weatherLabels = { clear: '晴れ', cloudy: 'くもり', rain: '雨', snow: '雪' };
+  weatherElement.textContent = weatherLabels[weather];
+  rain.visible = weather === 'rain' || weather === 'snow';
+  rain.material.color.set(weather === 'snow' ? 0xf0f5ff : 0xc9e0e8);
+  rain.material.size = weather === 'snow' ? 2.2 : 1.15;
+
+  skyUniforms.sunPosition.value.copy(sunDirection);
+  sunlight.position.set(px + sunDirection.x * 700, groundY + sunDirection.y * 700, pz + sunDirection.z * 700);
+  sunlight.target.position.set(px, groundY, pz);
+  sunlight.intensity = 0.08 + daylight * (weather === 'clear' ? 2.55 : 1.35);
   sunlight.color.setHSL(0.10 + daylight * 0.035, 0.55, 0.72);
-  hemisphere.intensity = 0.28 + daylight * 1.08;
+  hemisphere.intensity = 0.22 + daylight * 1.08;
+  moonMesh.position.set(px + moonDirection.x * 620, groundY + moonDirection.y * 620, pz + moonDirection.z * 620);
+  moonMesh.visible = lunar.altitude > -0.12;
+  moonMesh.scale.setScalar(0.72 + lunar.illumination * 0.28);
+  moonlight.position.copy(moonMesh.position);
+  moonlight.target.position.set(px, groundY, pz);
+  moonlight.intensity = moonMesh.visible ? 0.025 + lunar.illumination * 0.16 : 0;
+  const night = 1 - daylight;
   currentFogColor.copy(skyNightColor).lerp(skyDayColor, daylight);
-  if (weatherState === 'cloudy') currentFogColor.lerp(new THREE.Color(0x7f8d91), 0.34);
-  scene.fog.color.copy(currentFogColor);
-  renderer.toneMappingExposure = 0.72 + daylight * 0.42;
-
-  const period = Math.floor(gameSeconds / 14400);
-  if (period !== weatherLastCheck) {
-    weatherLastCheck = period;
-    weatherState = ['clear', 'cloudy', 'clear', 'rain'][(period + 1) % 4];
-    weatherElement.textContent = weatherState === 'clear' ? '晴れ' : weatherState === 'cloudy' ? 'くもり' : '雨';
-    skyUniforms.turbidity.value = weatherState === 'clear' ? 7 : weatherState === 'cloudy' ? 13 : 18;
-    skyUniforms.rayleigh.value = weatherState === 'clear' ? 1.25 : 0.72;
-    scene.fog.density = weatherState === 'rain' ? 0.00062 : weatherState === 'cloudy' ? 0.00036 : 0.00024;
-    rain.visible = weatherState === 'rain';
+  if (weather === 'cloudy' || weather === 'rain' || weather === 'snow') {
+    currentFogColor.lerp(new THREE.Color(0x7f8d91), weather === 'cloudy' ? 0.3 : 0.48);
   }
+  scene.fog.color.copy(currentFogColor);
+  scene.fog.density = weather === 'rain' || weather === 'snow' ? 0.00048 : weather === 'cloudy' ? 0.00034 : 0.00024;
+  skyUniforms.turbidity.value = weather === 'clear' ? 7 : 13;
+  skyUniforms.rayleigh.value = weather === 'clear' ? 1.25 : 0.82;
+  renderer.toneMappingExposure = 0.68 + daylight * 0.48;
 }
 
 function resolveTreeCollision(previousX, previousZ, nextX, nextZ) {
@@ -268,10 +298,9 @@ document.addEventListener('keydown', event => {
     setPaused(!paused);
     return;
   }
-  if (event.code === 'Space' && !event.repeat && characterOnGround && !paused && !buildController.active) {
+  if (event.code === 'Space' && !event.repeat && gravityBody.onGround && !paused && !buildController.active) {
     event.preventDefault();
-    characterVelocityY = jumpSpeed;
-    characterOnGround = false;
+    jumpVerticalBody(gravityBody);
   }
   if (!paused && !buildController.active) keys[event.code] = true;
 });
@@ -362,7 +391,7 @@ function animate() {
   requestAnimationFrame(animate);
   const deltaTime = Math.min(clock.getDelta(), 0.05);
 
-  if (!paused) updateWorldClock(deltaTime);
+  updateWorldClock();
   if (!paused && !buildController.active) {
     tempForward.set(-Math.sin(yaw), 0, -Math.cos(yaw));
     tempRight.set(Math.cos(yaw), 0, -Math.sin(yaw));
@@ -386,7 +415,12 @@ function animate() {
 
     const nextX = THREE.MathUtils.clamp(px + tempMove.x * speed * deltaTime, -860, 860);
     const nextZ = THREE.MathUtils.clamp(pz + tempMove.z * speed * deltaTime, -860, 860);
-    const resolved = resolveTreeCollision(px, pz, nextX, nextZ);
+    let resolved = resolveTreeCollision(px, pz, nextX, nextZ);
+    const candidateGroundY = getTerrainHeight(resolved.x, resolved.z);
+    if (gravityBody.onGround && candidateGroundY > groundY + gravityBody.maxStepHeight) {
+      // Reject a horizontal move that would require an impossible vertical step.
+      resolved = { x: px, z: pz };
+    }
     exploredDistance += Math.hypot(resolved.x - px, resolved.z - pz);
     px = resolved.x;
     pz = resolved.z;
@@ -398,29 +432,7 @@ function animate() {
 
   const terrainY = getTerrainHeight(px, pz);
   if (!paused) {
-    if (characterOnGround) {
-      if (terrainY > groundY + 0.08) {
-        groundY = terrainY;
-      } else if (terrainY < groundY - 0.08) {
-        characterOnGround = false;
-        characterVelocityY = 0;
-      } else {
-        groundY = terrainY;
-      }
-    }
-
-    if (!characterOnGround) {
-      characterVelocityY = Math.max(characterVelocityY - gravity * deltaTime, -35);
-      groundY += characterVelocityY * deltaTime;
-
-      if (groundY <= terrainY) {
-        groundY = terrainY;
-        characterVelocityY = 0;
-        characterOnGround = true;
-      }
-    } else {
-      groundY = terrainY;
-    }
+    groundY = stepVerticalBody(gravityBody, terrainY, deltaTime);
   }
   character.update(px, groundY, pz, yaw, paused ? 0 : deltaTime);
   const horizontalDistance = Math.cos(pitch) * cameraDistance;
