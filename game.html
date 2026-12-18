@@ -15,6 +15,68 @@
         }
       }
     </script>
+
+    
+<script>
+(() => {
+  const originalLog = console.log;
+  const originalWarn = console.warn;
+  const originalError = console.error;
+
+  function output(type, args) {
+    const message = args.map(arg => {
+      if (arg instanceof Error) return arg.stack || arg.message;
+      if (typeof arg === 'object' && arg !== null) {
+        try {
+          return JSON.stringify(arg, null, 2);
+        } catch {
+          return String(arg);
+        }
+      }
+      return String(arg);
+    }).join(' ');
+
+    originalLog.call(console, `[NEXUS ${type}] ${message}`);
+  }
+
+  console.log = (...args) => {
+    output('LOG', args);
+    originalLog.apply(console, args);
+  };
+
+  console.warn = (...args) => {
+    output('WARN', args);
+    originalWarn.apply(console, args);
+  };
+
+  console.error = (...args) => {
+    output('ERROR', args);
+    originalError.apply(console, args);
+  };
+
+  window.addEventListener('error', event => {
+    originalError.call(
+      console,
+      '[NEXUS UNCAUGHT ERROR]',
+      event.message,
+      event.filename,
+      event.lineno,
+      event.colno,
+      event.error
+    );
+  }, true);
+
+  window.addEventListener('unhandledrejection', event => {
+    originalError.call(
+      console,
+      '[NEXUS UNHANDLED REJECTION]',
+      event.reason
+    );
+  });
+})();
+</script>
+
+    
     <title>NEXUS / WORLD ZERO — 調査</title>
   </head>
   <body>
