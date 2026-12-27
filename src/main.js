@@ -9,6 +9,7 @@ import { getSolarPosition, getLunarPosition, directionFromHorizontal } from './c
 import { createClimate } from './climate/climate.js';
 import { WORLD_CONFIG } from './core/world-config.js';
 import { createGravityBody, jumpVerticalBody, stepVerticalBody } from './physics/gravity.js';
+import { createWorldCollision } from './physics/collision.js';
 import './style.css';
 
 // NEXUS WORLD startup diagnostics. Keep logs at initialization boundaries,
@@ -194,14 +195,7 @@ function updateMusicToggle() {
   musicState.textContent = musicEnabled ? 'BGM ON' : 'BGM OFF';
 }
 
-const treeGridSize = 32;
-const treeGrid = new Map();
-const treeCellKey = (x, z) => `${Math.floor(x / treeGridSize)},${Math.floor(z / treeGridSize)}`;
-for (const trunk of trees) {
-  const key = treeCellKey(trunk.position.x, trunk.position.z);
-  if (!treeGrid.has(key)) treeGrid.set(key, []);
-  treeGrid.get(key).push(trunk);
-}
+const worldCollision = createWorldCollision(trees);
 
 function clearKeys() {
   for (const code of Object.keys(keys)) keys[code] = false;
@@ -264,30 +258,6 @@ function updateWorldClock() {
   renderer.toneMappingExposure = 0.92 + daylight * 0.20;
 }
 
-function resolveTreeCollision(previousX, previousZ, nextX, nextZ) {
-  const playerRadius = 1.05;
-
-  function collides(x, z) {
-    const cellX = Math.floor(x / treeGridSize), cellZ = Math.floor(z / treeGridSize);
-    for (let offsetX = -1; offsetX <= 1; offsetX++) {
-      for (let offsetZ = -1; offsetZ <= 1; offsetZ++) {
-        const candidates = treeGrid.get(`${cellX + offsetX},${cellZ + offsetZ}`);
-        if (!candidates) continue;
-        for (const trunk of candidates) {
-          const dx = x - trunk.position.x, dz = z - trunk.position.z;
-          const minimumDistance = playerRadius + 0.8 * trunk.scale.x;
-          if (dx * dx + dz * dz < minimumDistance * minimumDistance) return true;
-        }
-      }
-    }
-    return false;
-  }
-
-  const resolvedX = collides(nextX, previousZ) ? previousX : nextX;
-  const resolvedZ = collides(resolvedX, nextZ) ? previousZ : nextZ;
-  if (collides(resolvedX, resolvedZ)) return { x: previousX, z: previousZ };
-  return { x: resolvedX, z: resolvedZ };
-}
 
 function setPaused(value) {
   paused = value;
@@ -451,7 +421,7 @@ function animate() {
 
     const nextX = THREE.MathUtils.clamp(px + tempMove.x * speed * deltaTime, -860, 860);
     const nextZ = THREE.MathUtils.clamp(pz + tempMove.z * speed * deltaTime, -860, 860);
-    let resolved = resolveTreeCollision(px, pz, nextX, nextZ);
+    let resolved = worldCollision.move(px, pz, nextX - px, nextZ - pz);
     const candidateGroundY = getTerrainHeight(resolved.x, resolved.z);
     if (gravityBody.onGround && candidateGroundY > groundY + gravityBody.maxStepHeight) {
       // Reject a horizontal move that would require an impossible vertical step.
